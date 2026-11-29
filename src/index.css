@@ -193,6 +193,8 @@ th.amount, td.amount { text-align: right; }
 .site-links { display: none; }
 .site-links a, .site-links button { color: var(--text-2); text-decoration: none; }
 .site-links.open { position: absolute; top: 56px; right: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(31, 27, 22, 0.08); }
+/* 접은 메뉴: 로그아웃은 이동 메뉴와 선으로 나눈다 */
+.site-links.open button { align-self: stretch; padding-top: 16px; border-top: 1px solid var(--line); }
 .site-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .site-actions .text-btn { margin-right: 8px; }
 .site-actions .wide-only { display: none; }
