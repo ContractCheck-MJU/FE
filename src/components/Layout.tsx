@@ -5,8 +5,10 @@ import { api } from "../api/index.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { useLogout } from "../auth/useLogout.ts";
 import { Disclaimer } from "./Disclaimer.tsx";
+import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { ErrorNote } from "./Feedback.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
+import { ServerErrorScreen } from "./ServerErrorScreen.tsx";
 
 type Section = "contracts" | "upload" | "milestones" | "notifications" | "billing" | "me";
 
@@ -43,7 +45,9 @@ export function Layout() {
       {pathname === "/" ? <SiteHeader /> : null}
       {/* 로그인 확인 중인 앱 화면에는 손님용 머리글을 띄우지 않는다 */}
       <main className={isPublic || loading ? "guest-main" : "page"}>
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <footer className="foot">
         <Disclaimer />
@@ -186,7 +190,9 @@ function AppShell() {
         </header>
         <main className="page">
           <ErrorNote error={logout.error} />
-          <Outlet />
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
         <footer className="foot">
           <Disclaimer />
@@ -205,9 +211,11 @@ function AppShell() {
 }
 
 export function RequireAuth() {
-  const { user, loading } = useAuth();
+  const { user, loading, error, retry } = useAuth();
   const location = useLocation();
   if (loading) return <p className="muted">로그인 상태를 확인하고 있습니다.</p>;
+  // 서버에 닿지 못한 것은 로그아웃이 아니다. 로그인 화면으로 보내지 않고 다시 시도하게 한다.
+  if (!user && error) return <ServerErrorScreen error={error} onRetry={retry} />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }

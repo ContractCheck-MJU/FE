@@ -45,6 +45,35 @@ const drawings = {
       <path d="M20 84l30-24M100 84L70 60" />
     </>
   ),
+  missing: (
+    <>
+      <path strokeDasharray="4 4" d="M24 8h48l16 16v64H24z" />
+      <path className="marker" d="M34 28h28v8H34z" />
+      <path d="M38 32h20" />
+      <circle className="paper" cx="70" cy="58" r="18" />
+      <path d="M83 71l17 17M64 52a6 6 0 1 1 8 8c-2 1-2 2-2 4M70 69v1" />
+    </>
+  ),
+  torn: (
+    <>
+      <path className="paper" d="M30 8h44l16 16v22l-12-7-12 9-12-8-12 9-12-6z" />
+      <path d="M74 8v16h16" />
+      <path className="paper" d="M30 58l12 6 12-9 12 8 12-9 12 7v27H30z" />
+      <path className="marker" d="M40 72h36v8H40z" />
+      <path d="M42 26h22M44 76h28" />
+    </>
+  ),
+  unplugged: (
+    <>
+      <path d="M8 72c14 0 12-24 28-24" />
+      <path className="paper" d="M36 36h10a8 8 0 0 1 8 8v8a8 8 0 0 1-8 8H36z" />
+      <path d="M54 42h10M54 54h10" />
+      <path className="paper" d="M86 36h-4a8 8 0 0 0-8 8v8a8 8 0 0 0 8 8h4z" />
+      <path d="M86 48c16 0 14-24 26-24" />
+      <path className="marker" d="M56 70h24v8H56z" />
+      <path d="M62 20l4 10M76 18l-2 11" />
+    </>
+  ),
   upload: (
     <>
       <path className="paper" d="M32 8h40l16 16v64H32z" />
