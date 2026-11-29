@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/index.ts";
 import type { Milestone } from "../api/types.ts";
 import { Empty, ErrorNote } from "../components/Feedback.tsx";
+import { Icon } from "../components/Icons.tsx";
 import { daysUntil, dday, formatDate } from "../format.ts";
 import { contractStatusLabel, contractTypeLabel } from "../labels.ts";
 import { drawMark } from "../motion/highlight.ts";
@@ -25,6 +26,13 @@ export function ContractListPage() {
     <>
       <div className="page-head">
         <h1>내 계약서</h1>
+        {/* 빈 목록에는 가운데에 같은 버튼이 있다 */}
+        {contracts.data && list.length === 0 ? null : (
+          <Link className="btn btn-primary" to="/contracts/new">
+            <Icon name="plus" />
+            계약서 업로드
+          </Link>
+        )}
       </div>
       <ErrorNote error={contracts.error ?? milestones.error} />
       {contracts.isLoading ? <p className="muted">목록을 불러오는 중입니다.</p> : null}
