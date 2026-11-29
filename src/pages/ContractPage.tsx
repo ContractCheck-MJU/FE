@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { forgetAnalysis } from "../analysis/store.ts";
-import { useAnalysis } from "../analysis/useAnalysis.ts";
+import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { useReadingClause } from "../analysis/useReadingClause.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus } from "../api/types.ts";
@@ -73,14 +73,7 @@ export function ContractPage() {
   const analysis = useAnalysis(contractId);
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
   const split = current === "SPLIT" || current === "ANALYZING" || current === "ANALYZED";
-  // 백엔드의 계약 상태는 분석과 따로 SPLIT에 머물러, 화면에서는 분석 상태를 겹쳐 보여 준다.
-  const shown: ContractStatus | undefined = !split
-    ? current
-    : analysis.status === "ANALYZING"
-      ? "ANALYZING"
-      : analysis.status === "DONE"
-        ? "ANALYZED"
-        : current;
+  const shown = current ? statusWithAnalysis(current, analysis.status) : undefined;
   const reading = useReadingClause(split && analysis.status === "ANALYZING", items.length);
   const results = new Map(
     (analysis.status === "DONE" ? analysis.data?.clauses : undefined)?.map((item) => [item.clauseId, item]),

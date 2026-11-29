@@ -1,10 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ApiError } from "../api/index.ts";
+import type { AnalysisStatus, ContractStatus } from "../api/types.ts";
 import { forgetAnalysis, recallAnalysis, rememberAnalysis } from "./store.ts";
 
 /** 분석 결과를 다시 묻는 간격(ms) */
 const POLL_MS = 1000;
+
+/** 백엔드의 계약 상태는 분석과 따로 SPLIT에 머물러, 화면에서는 분석 상태를 겹쳐 보여 준다. */
+export function statusWithAnalysis(contract: ContractStatus, analysis: AnalysisStatus | null): ContractStatus {
+  const split = contract === "SPLIT" || contract === "ANALYZING" || contract === "ANALYZED";
+  if (split && analysis === "ANALYZING") return "ANALYZING";
+  if (split && analysis === "DONE") return "ANALYZED";
+  return contract;
+}
 
 /** 한 계약서의 위험 분석: 접수하고, 끝날 때까지 결과를 다시 묻는다. */
 export function useAnalysis(contractId: number) {

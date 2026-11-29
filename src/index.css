@@ -277,6 +277,16 @@ a.list-row:hover { background: var(--raised); }
 .next-deadline .btn { margin-left: auto; }
 .figure { font-size: 32px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
+/* 목록의 상태 표시: 대기(점이 든 원), 진행 중(도는 원), 완료(체크), 실패(×) */
+.status { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; white-space: nowrap; }
+.status i { display: grid; place-items: center; width: 14px; height: 14px; flex: none; border-radius: 50%; font-style: normal; color: #fff; }
+.status-ready i { border: 2px solid var(--text-3); background: radial-gradient(circle, var(--text-3) 0 2px, transparent 2.5px); }
+.status-running i { border: 2px solid var(--line-strong); border-top-color: var(--warn); border-right-color: var(--warn); animation: spin 900ms linear infinite; }
+.status-done i { background: var(--safe); }
+.status-done .icon { width: 10px; height: 10px; stroke-width: 3; }
+.status-failed i { background: var(--high); }
+.status-failed i::before { content: "×"; font-size: 13px; line-height: 14px; font-weight: 700; }
+
 /* ── 업로드 ── */
 .upload { display: grid; align-items: start; gap: 24px; }
 .drop {
@@ -405,7 +415,7 @@ a.list-row:hover { background: var(--raised); }
   .mobile-top, .tabbar { display: none; }
   .page { padding: 32px 32px 64px; }
 
-  .contract-row { grid-template-columns: minmax(0, 1fr) 64px 104px 104px; }
+  .contract-row { grid-template-columns: minmax(0, 1fr) 64px 104px 128px; }
   .contract-row .wide-only { display: block; }
   .contract-row .narrow-only { display: none; }
   .list-head { display: grid; min-height: 40px; padding-block: 8px; color: var(--text-3); font-size: 12px; }
@@ -436,5 +446,5 @@ a.list-row:hover { background: var(--raised); }
   /* 멈춘 막대는 40%만큼 진행된 것으로 읽힌다. 단계의 도는 원과 경과 시간만 남긴다 */
   .waiting-bar { display: none; }
   /* 진행 중 표시는 멈추면 고장처럼 보여, 작고 느리게는 계속 돌린다 */
-  .steps li.running .dot { animation: spin 1800ms linear infinite !important; }
+  .steps li.running .dot, .status-running i { animation: spin 1800ms linear infinite !important; }
 }
