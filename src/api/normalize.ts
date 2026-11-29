@@ -184,6 +184,7 @@ function normalizeCitation(value: unknown): Citation {
     title: text(raw.title) || (sourceId != null ? `${fallbackTitle} #${sourceId}` : fallbackTitle),
     ref: text(raw.ref),
     url: text(raw.url),
+    text: text(raw.text ?? raw.snippet) || undefined,
     score: score ?? undefined,
   };
 }

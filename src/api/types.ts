@@ -110,6 +110,8 @@ export type Citation = {
   title: string;
   ref: string;
   url: string;
+  /** 법령 조문이나 판례 본문 */
+  text?: string;
   score?: number;
 };
 

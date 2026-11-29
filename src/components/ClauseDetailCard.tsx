@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { forgetExplanationId, recallExplanationId, rememberExplanationId } from "../analysis/store.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { AnalysisClause, Clause, Explanation, RiskLevel } from "../api/types.ts";
-import { formatPercent } from "../format.ts";
-import { citationLabel, riskLabel } from "../labels.ts";
+import { riskLabel } from "../labels.ts";
+import { CitationList } from "./CitationList.tsx";
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
 import { Icon } from "./Icons.tsx";
@@ -96,23 +96,7 @@ export function ClauseDetailCard({ clause, result }: Props) {
           </div>
         ) : null}
 
-        {explanation && explanation.citations.length > 0 ? (
-          <div className="clause-citations">
-            {explanation.citations.map((citation, index) => (
-              <div key={`${citation.type}-${citation.title}-${index}`} className="citation-chip">
-                <span className="pill">{citationLabel[citation.type]}</span>
-                <span>{citation.title}</span>
-                {citation.ref ? <span className="meta">{citation.ref}</span> : null}
-                {citation.score != null ? <span className="meta">유사도 {formatPercent(citation.score)}</span> : null}
-                {citation.url ? (
-                  <a className="text-btn meta" href={citation.url} target="_blank" rel="noreferrer">
-                    원문
-                  </a>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ) : null}
+        {explanation && explanation.citations.length > 0 ? <CitationList citations={explanation.citations} /> : null}
 
         <div className="clause-detail-actions">
           <button
