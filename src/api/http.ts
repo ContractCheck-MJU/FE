@@ -117,6 +117,11 @@ export const httpApi = {
     return data;
   },
 
+  /** 소셜 로그인은 XHR이 아니라 페이지 이동이다. 끝나면 BE가 FRONTEND_BASE_URL로 돌려보낸다. */
+  async loginWithKakao() {
+    window.location.assign(`${apiBaseUrl}/oauth2/authorization/kakao`);
+  },
+
   async me() {
     const { data } = await client.get<AuthMe>("/api/v1/auth/me");
     return data;

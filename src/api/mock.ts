@@ -706,6 +706,14 @@ export const mockApi = {
     return enter(email, account.nickname);
   },
 
+  /** 실제 BE처럼 닉네임만 받는다. 카카오는 이메일을 주지 않는다. */
+  async loginWithKakao() {
+    const nickname = "카카오 사용자";
+    db.user = { id: 1, nickname, role: "USER", provider: "kakao" };
+    db.member = { id: 1, nickname, email: null, role: "USER", createdAt: now() };
+    save();
+  },
+
   async me() {
     if (!db.user) fail(401, "UNAUTHORIZED", "로그인이 필요합니다.");
     return copy(db.user);

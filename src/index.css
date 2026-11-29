@@ -57,6 +57,8 @@ h3 { font-size: 1.02rem; }
 .btn-danger { background: #fff; color: #8d2d2d; border-color: #e3c1c1; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn-kakao { background: #fee500; border-color: #e6cf00; }
+/* .btn-kakao 같은 이름은 광고·SNS 차단 확장이 숨길 수 있어 쓰지 않는다 */
+.oauth-kakao { background: #fee500; border-color: #e6cf00; color: #191919; font-weight: 700; padding-block: 12px; }
 .btn-naver { background: #03c75a; color: white; border-color: #03c75a; }
 .btn-google { background: white; }
 .credit-chip {
