@@ -184,7 +184,7 @@ th.amount, td.amount { text-align: right; }
 
 /* ── 소개 ── */
 .wrap { width: min(1120px, 100% - 48px); margin: 0 auto; }
-.site-header { position: relative; display: flex; align-items: center; gap: 32px; height: 64px; }
+.site-header { position: relative; display: flex; align-items: center; gap: 16px; height: 64px; }
 .site-links { display: none; }
 .site-links a, .site-links button { color: var(--text-2); text-decoration: none; }
 .site-links.open { position: absolute; top: 56px; right: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(31, 27, 22, 0.08); }
@@ -231,10 +231,19 @@ th.amount, td.amount { text-align: right; }
 .scopes li { padding: 20px 0; border-top: 1px solid var(--line-strong); }
 .scopes .art { margin-bottom: 16px; }
 .scopes p { margin-top: 8px; color: var(--text-2); }
+/* 한 줄 배치일 때는 그림 오른쪽에 글을 둔다. 글 자리가 180px보다 좁아지면 그림 아래로 내려간다 */
+@media (max-width: 859px) {
+  .scopes li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; }
+  .scopes .scope-text { flex: 1 1 180px; min-width: 0; }
+}
 .flow { display: grid; margin-top: 40px; }
 .flow li { position: relative; padding: 0 16px 32px 40px; }
 .flow li > span { position: absolute; top: 0; left: 0; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--text); border-radius: 50%; background: var(--bg); font-size: 12px; }
-.flow li + li::before { content: ""; position: absolute; top: -32px; left: 12px; width: 1px; height: 32px; background: var(--line-strong); }
+/* 좁은 폭: 번호 원의 아래에서 다음 원의 위까지 끊김 없이 세로선으로 잇는다 */
+.flow li:not(:last-child)::after { content: ""; position: absolute; top: 24px; bottom: 0; left: 11.5px; width: 1px; background: var(--line-strong); transform-origin: top; transition: transform 500ms var(--ease); }
+.flow li:nth-child(2)::after { transition-delay: 200ms; }
+.flow li:nth-child(3)::after { transition-delay: 400ms; }
+.flow.waiting li::after { transform: scaleY(0); }
 .flow p { margin-top: 4px; color: var(--text-2); }
 .prices { margin-bottom: 24px; }
 .prices li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); }
@@ -336,11 +345,20 @@ a.list-row:hover { background: var(--raised); }
 .notice i { width: 8px; height: 8px; border-radius: 50%; background: var(--high); }
 .notice.read i { background: transparent; }
 
+/* 아주 좁은 화면(320px)에서도 머리글이 넘치지 않게 간격을 줄인다 */
+@media (max-width: 359px) {
+  .site-header { gap: 8px; }
+  .site-actions { gap: 4px; }
+  .site-actions .text-btn { margin-right: 4px; }
+  .site-actions .btn-primary { padding: 0 12px; }
+}
+
 /* 아직 라우트에 연결하지 않은 화면(조항·비교·검색·관리)의 배치 */
 .grid-2, .grid-3, .split, .diff { display: grid; gap: 16px; }
 
 @media (min-width: 860px) {
   .site-links, .site-links.open { position: static; display: flex; flex-direction: row; gap: 24px; padding: 0; border: 0; background: none; box-shadow: none; }
+  .site-header { gap: 32px; }
   .site-links .menu-only, .menu-btn { display: none; }
   .site-actions .wide-only { display: inline-flex; }
 
@@ -353,10 +371,8 @@ a.list-row:hover { background: var(--raised); }
   .scopes { grid-template-columns: repeat(2, 1fr); }
   .flow { grid-template-columns: repeat(4, 1fr); }
   .flow li { padding: 40px 24px 0 0; }
-  .flow li + li::before { display: none; }
-  .flow li:not(:last-child)::after { content: ""; position: absolute; top: 12px; right: 8px; left: 32px; height: 1px; background: var(--line-strong); transform-origin: left; transition: transform 500ms var(--ease); }
-  .flow li:nth-child(2)::after { transition-delay: 200ms; }
-  .flow li:nth-child(3)::after { transition-delay: 400ms; }
+  /* 넓은 폭: 가로선 */
+  .flow li:not(:last-child)::after { top: 12px; right: 8px; bottom: auto; left: 32px; width: auto; height: 1px; transform-origin: left; }
   .flow.waiting li::after { transform: scaleX(0); }
 
   .shell { grid-template-columns: 240px minmax(0, 1fr); }

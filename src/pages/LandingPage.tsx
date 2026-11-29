@@ -38,10 +38,11 @@ const steps = [
   { title: "일정 정리", description: "날짜를 넣어 일정을 만듭니다" },
 ];
 
+/* 백엔드 상품(BE V5__seed_products.sql)과 같아야 한다. 상품이 바뀌면 여기도 고친다. */
 const prices = [
   { name: "무료 2회", note: "첫 로그인 때 지급", price: "0원" },
-  { name: "분석 3회", note: "1회당 3,300원", price: "9,900원" },
-  { name: "분석 10회", note: "1회당 2,900원", price: "29,000원" },
+  { name: "분석 5회", note: "1회당 980원", price: "4,900원" },
+  { name: "분석 20회", note: "1회당 745원", price: "14,900원" },
 ];
 
 export function LandingPage() {
@@ -56,7 +57,7 @@ export function LandingPage() {
       <section className="wrap hero">
         <div className="hero-copy">
           <h1>
-            이 특약,
+            이 계약서,
             <br />
             그냥 서명해도 될까?
           </h1>
@@ -109,8 +110,10 @@ export function LandingPage() {
             {scopes.map((scope) => (
               <li key={scope.title}>
                 <Art name={scope.art} />
-                <h3>{scope.title}</h3>
-                <p>{scope.description}</p>
+                <div className="scope-text">
+                  <h3>{scope.title}</h3>
+                  <p>{scope.description}</p>
+                </div>
               </li>
             ))}
           </ul>

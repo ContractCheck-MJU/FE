@@ -211,8 +211,8 @@ const saferDraft: Draft[] = [
 ];
 
 const products: Product[] = [
-  { id: 1, name: "분석 3회", credits: 3, price: 9900 },
-  { id: 2, name: "분석 10회", credits: 10, price: 29000 },
+  { id: 1, name: "분석 5회", credits: 5, price: 4900 },
+  { id: 2, name: "분석 20회", credits: 20, price: 14900 },
 ];
 
 function now() {
