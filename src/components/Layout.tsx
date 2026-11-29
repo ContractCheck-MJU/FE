@@ -1,93 +1,48 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/index.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { useLogout } from "../auth/useLogout.ts";
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
+import { Icon, type IconName } from "./Icons.tsx";
 
-const links = [
-  ["/contracts", "계약서"],
-  ["/contracts/new", "업로드"],
-  ["/milestones", "일정"],
-  ["/notifications", "알림"],
-  ["/billing", "이용권"],
-  ["/me", "내 정보"],
-] as const;
+type Section = "contracts" | "upload" | "milestones" | "notifications" | "billing" | "me";
+
+type NavItem = { section: Section; to: string; label: string; icon: IconName };
+
+const items = {
+  contracts: { section: "contracts", to: "/contracts", label: "계약서", icon: "file" },
+  upload: { section: "upload", to: "/contracts/new", label: "업로드", icon: "plus" },
+  milestones: { section: "milestones", to: "/milestones", label: "일정", icon: "calendar" },
+  notifications: { section: "notifications", to: "/notifications", label: "알림", icon: "bell" },
+  billing: { section: "billing", to: "/billing", label: "플랜", icon: "ticket" },
+  me: { section: "me", to: "/me", label: "내 정보", icon: "user" },
+} satisfies Record<Section, NavItem>;
+
+const sideItems: NavItem[] = [items.contracts, items.milestones, items.notifications, items.billing, items.me];
+const tabItems: NavItem[] = [items.contracts, items.milestones, items.upload, items.billing, items.me];
+
+function sectionOf(pathname: string): Section | null {
+  if (pathname === "/contracts/new") return "upload";
+  if (pathname.startsWith("/contracts")) return "contracts";
+  if (pathname.startsWith("/billing") || pathname === "/credits") return "billing";
+  return Object.values(items).find((item) => item.to === pathname)?.section ?? null;
+}
 
 export function Layout() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-  const onLanding = pathname === "/";
-  const logout = useLogout();
-  const credits = useQuery({
-    queryKey: ["credits"],
-    queryFn: () => api.credits(),
-    enabled: Boolean(user),
-  });
+  const isPublic = pathname === "/" || pathname === "/login";
 
-  const remaining = credits.data
-    ? credits.data.freeRemaining + credits.data.paidRemaining
-    : null;
+  if (!isPublic && user) return <AppShell />;
 
   return (
-    <div className={onLanding ? "shell shell-landing" : "shell"}>
-      <header className="topbar">
-        <div className="brand">
-          <NavLink to="/">자취방 계약서</NavLink>
-        </div>
-        {user ? (
-          <nav className={open ? "nav open" : "nav"} aria-label="주요 메뉴" onClick={() => setOpen(false)}>
-            {links.map(([to, label]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => (isActive ? "active" : undefined)}>
-                {label}
-              </NavLink>
-            ))}
-            <button className="nav-logout" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
-              로그아웃
-            </button>
-          </nav>
-        ) : onLanding ? (
-          <nav className={open ? "nav open" : "nav"} aria-label="소개 메뉴" onClick={() => setOpen(false)}>
-            <a href="#how">이용 흐름</a>
-            <a href="#price">이용권</a>
-          </nav>
-        ) : null}
-        <div className="top-actions">
-          {user ? (
-            <NavLink className="credit-chip" to="/billing">
-              {remaining == null ? "이용권" : `남은 ${remaining}회`}
-            </NavLink>
-          ) : (
-            <NavLink className="login-link" to="/login">
-              로그인
-            </NavLink>
-          )}
-          <NavLink className="btn btn-primary header-cta" to={user ? "/contracts/new" : "/login"}>
-            <span className="cta-long">{user ? "계약서 올리기" : "시작하기"}</span>
-            <span className="cta-short">{user ? "올리기" : "시작"}</span>
-          </NavLink>
-          {user ? (
-            <button
-              className="btn header-logout"
-              type="button"
-              disabled={logout.isPending}
-              onClick={() => logout.mutate()}
-            >
-              로그아웃
-            </button>
-          ) : null}
-          {user || onLanding ? (
-            <button className="menu-btn" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-              메뉴
-            </button>
-          ) : null}
-        </div>
-      </header>
-      <main className="main">
-        <ErrorNote error={logout.error} />
+    <div className={isPublic ? "frame guest" : "frame"}>
+      {pathname === "/" ? <SiteHeader /> : null}
+      {/* 로그인 확인 중인 앱 화면에는 손님용 머리글을 띄우지 않는다 */}
+      <main className={isPublic || loading ? "guest-main" : "page"}>
         <Outlet />
       </main>
       <footer className="foot">
@@ -97,10 +52,162 @@ export function Layout() {
   );
 }
 
+/** 소개 화면의 머리글 */
+function SiteHeader() {
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const logout = useLogout();
+
+  return (
+    <>
+      <header className="wrap site-header">
+        <Link className="brand" to="/">
+          자취방 계약서
+        </Link>
+        <nav className={open ? "site-links open" : "site-links"} aria-label="소개 메뉴" onClick={() => setOpen(false)}>
+          <a href="#how">이용절차</a>
+          <a href="#price">플랜</a>
+          {user ? (
+            <>
+              <Link className="menu-only" to="/contracts">
+                내 계약서
+              </Link>
+              <button className="menu-only text-btn" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
+                로그아웃
+              </button>
+            </>
+          ) : null}
+        </nav>
+        <div className="site-actions">
+          {user ? (
+            <>
+              <Link className="wide-only text-btn" to="/contracts">
+                내 계약서
+              </Link>
+              <button className="wide-only text-btn" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
+                로그아웃
+              </button>
+            </>
+          ) : (
+            <Link className="text-btn" to="/login">
+              로그인
+            </Link>
+          )}
+          <Link className="btn btn-primary" to={user ? "/contracts/new" : "/login"}>
+            {user ? "계약서 업로드" : "시작하기"}
+          </Link>
+          <button className="btn btn-quiet menu-btn" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            메뉴
+          </button>
+        </div>
+      </header>
+      <div className="wrap">
+        <ErrorNote error={logout.error} />
+      </div>
+    </>
+  );
+}
+
+/** 로그인 뒤의 화면 틀. 넓은 화면은 사이드바, 좁은 화면은 머리글과 하단 탭을 쓴다. */
+function AppShell() {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const current = sectionOf(pathname);
+  const logout = useLogout();
+  const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
+  const contracts = useQuery({ queryKey: ["contracts"], queryFn: () => api.listContracts() });
+  const notifications = useQuery({ queryKey: ["notifications"], queryFn: () => api.notifications() });
+
+  const remaining = credits.data ? credits.data.freeRemaining + credits.data.paidRemaining : null;
+  const creditText = remaining == null ? "플랜" : `${remaining}회 남음`;
+  const unread = notifications.data?.items.filter((item) => !item.readAt).length ?? 0;
+
+  const counts: Partial<Record<Section, string | number>> = {
+    contracts: contracts.data?.total || undefined,
+    notifications: unread || undefined,
+    billing: remaining == null ? undefined : creditText,
+  };
+
+  return (
+    <div className="frame shell">
+      <aside className="side">
+        <Link className="brand" to="/">
+          자취방 계약서
+        </Link>
+        <Link className="btn btn-primary" to="/contracts/new">
+          <Icon name="plus" />
+          계약서 업로드
+        </Link>
+        <nav className="side-nav" aria-label="주요 메뉴">
+          {sideItems.map((item) => (
+            <Link key={item.to} className="nav-row" to={item.to} aria-current={current === item.section ? "page" : undefined}>
+              <Icon name={item.icon} />
+              {item.label}
+              {counts[item.section] != null ? <span className="count">{counts[item.section]}</span> : null}
+            </Link>
+          ))}
+        </nav>
+        <div className="account">
+          <span>{user?.nickname}</span>
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label="로그아웃"
+            title="로그아웃"
+            disabled={logout.isPending}
+            onClick={() => logout.mutate()}
+          >
+            <Icon name="logout" />
+          </button>
+        </div>
+      </aside>
+
+      <div className="column">
+        <header className="mobile-top">
+          <Link className="brand" to="/">
+            자취방 계약서
+          </Link>
+          <Link className="btn btn-quiet credit" to="/billing">
+            {creditText}
+          </Link>
+          <Link className="icon-btn" to="/notifications" aria-label={unread ? `알림, 읽지 않음 ${unread}건` : "알림"}>
+            <Icon name="bell" />
+            {unread ? <span className="dot-unread" /> : null}
+          </Link>
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label="로그아웃"
+            disabled={logout.isPending}
+            onClick={() => logout.mutate()}
+          >
+            <Icon name="logout" />
+          </button>
+        </header>
+        <main className="page">
+          <ErrorNote error={logout.error} />
+          <Outlet />
+        </main>
+        <footer className="foot">
+          <Disclaimer />
+        </footer>
+        <nav className="tabbar" aria-label="모바일 메뉴">
+          {tabItems.map((item) => (
+            <Link key={item.to} to={item.to} aria-current={current === item.section ? "page" : undefined}>
+              <Icon name={item.icon} />
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+    </div>
+  );
+}
+
 export function RequireAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <p className="main muted">로그인 상태를 확인하고 있습니다.</p>;
+  if (loading) return <p className="muted">로그인 상태를 확인하고 있습니다.</p>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }

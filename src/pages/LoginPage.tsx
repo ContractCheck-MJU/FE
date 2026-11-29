@@ -2,7 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api, useMockApi } from "../api/index.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
-import { Disclaimer } from "../components/Disclaimer.tsx";
+import { Art } from "../components/Art.tsx";
+import { Icon } from "../components/Icons.tsx";
+import { KakaoLoginButton } from "../components/KakaoLoginButton.tsx";
 
 /** BE가 소셜 로그인에 실패하면 /login?error=... 로 돌려보낸다. */
 const oauthErrors: Record<string, string> = {
@@ -29,24 +31,25 @@ export function LoginPage() {
   }
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <p className="eyebrow">로그인</p>
-        <h1>카카오로 시작합니다.</h1>
-        <p className="lede">
-          처음 로그인하면 계정이 만들어지고 무료 2회가 생깁니다. 위험 분석과 쉬운말 설명은 모델 연결 전에 열지 않습니다.
-        </p>
-      </div>
+    <div className="login">
+      <Link className="brand" to="/">
+        자취방 계약서
+      </Link>
+      <Art name="clauses" big />
+      <h1>카카오로 시작하기</h1>
+      <p className="muted">
+        처음 로그인하면 계정이 만들어지고 무료 2회가 생깁니다. 위험 분석과 쉬운말 설명은 모델 연결 전에 열지 않습니다.
+      </p>
       {oauthError ? (
         <p className="error" role="alert">
           {oauthError}
         </p>
       ) : null}
-      <button className="btn oauth-kakao" type="button" onClick={() => void startKakao()}>
-        카카오 로그인
-      </button>
-      <Disclaimer />
-      <Link to="/">소개로 돌아가기</Link>
+      <KakaoLoginButton onClick={() => void startKakao()} />
+      <Link className="text-btn login-back" to="/">
+        <Icon name="back" />
+        소개로 돌아가기
+      </Link>
     </div>
   );
 }
