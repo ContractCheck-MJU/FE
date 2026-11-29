@@ -8,7 +8,6 @@ import { citationLabel, riskLabel } from "../labels.ts";
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
 import { Icon } from "./Icons.tsx";
-import { ScoreRing } from "./ScoreRing.tsx";
 
 type Props = {
   clause: Clause;
@@ -20,11 +19,6 @@ const senderLabel: Record<RiskLevel, string> = {
   CAUTION: "한 번 더 확인할 문장",
   SAFE: "조항 분석 결과",
 };
-
-function scoreToPercent(score: number) {
-  if (!Number.isFinite(score)) return 0;
-  return score <= 1 ? Math.round(Math.max(0, score) * 100) : Math.round(Math.min(100, score));
-}
 
 export function ClauseDetailCard({ clause, result }: Props) {
   const [savedId, setSavedId] = useState<number | null>(() => recallExplanationId(clause.clauseId));
@@ -56,8 +50,6 @@ export function ClauseDetailCard({ clause, result }: Props) {
 
   const explanation = created ?? recalled.data ?? null;
   const usedUp = explain.error instanceof ApiError && explain.error.code === "REGENERATE_LIMIT";
-  const score = scoreToPercent(result.score);
-  const safe = result.riskLevel === "SAFE";
   // 모델은 아직 위험 유형을 배우지 않아 RISK_CANDIDATE 같은 내부 코드를 준다. 사람이 읽는 한글 유형만 보여 준다.
   const typeText = /[가-힣]/.test(result.riskType) && result.riskType !== "미분류" ? result.riskType : null;
 
@@ -90,15 +82,11 @@ export function ClauseDetailCard({ clause, result }: Props) {
           <p className="bubble clause-explain-text">{explanation.text}</p>
         ) : null}
 
-        <div className="bubble score-bubble">
-          <div className="verdict">
-            <span className={`risk-tag risk-tag-${result.riskLevel}`}>{riskLabel[result.riskLevel]}</span>
-            <span>{typeText ?? (safe ? "특이 사항을 찾지 못했습니다" : "확인이 필요한 문장")}</span>
-            {result.lowConfidence ? <span className="meta">판정 신뢰도 낮음</span> : null}
-            {/* 보정하지 않은 모델 출력이라 위험도나 확률로 부르지 않는다. 안전 조항은 백엔드가 0을 준다. */}
-            {safe ? null : <span className="meta score-note">원 안은 모델 점수이며 위험 확률이 아닙니다</span>}
-          </div>
-          {safe ? null : <ScoreRing value={score} level={result.riskLevel} label={`모델 점수 100점 중 ${score}점`} />}
+        {/* 조항별 모델 점수는 보정하지 않은 출력이라 보여 주지 않는다. 점수는 분석 완료 영역의 종합 점수만 쓴다. */}
+        <div className="bubble verdict">
+          <span className={`risk-tag risk-tag-${result.riskLevel}`}>{riskLabel[result.riskLevel]}</span>
+          <span>{typeText ?? (result.riskLevel === "SAFE" ? "특이 사항을 찾지 못했습니다" : "확인이 필요한 문장")}</span>
+          {result.lowConfidence ? <span className="meta">판정 신뢰도 낮음</span> : null}
         </div>
 
         {explanation?.suggestion ? (

@@ -229,7 +229,7 @@ th.amount, td.amount { text-align: right; }
 .ring-value { stroke: #d92d20; }
 .ring text { fill: var(--text); font-size: 28px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
 .ring-CAUTION .ring-value { stroke: var(--warn); }
-.score-note { flex-basis: 100%; font-weight: 400; }
+.ring-SAFE .ring-value { stroke: var(--safe); }
 
 /* 계약서 상세 화면의 조항별 세부 분석 말풍선 */
 .clause-detail-toggle { margin-top: 8px; }
@@ -352,6 +352,11 @@ a.list-row:hover { background: var(--raised); }
 .analysis > .between, .analysis > .bar, .analysis > .error { align-self: stretch; }
 .analysis h2 { font-size: 16px; line-height: 24px; }
 .analysis a { color: var(--text); }
+/* 분석 완료: 종합 점수 링. 나타날 때 한 번 채워진다 */
+.total-score { display: flex; flex-direction: column; align-self: center; align-items: center; gap: 8px; }
+.total-score .ring { width: 128px; height: 128px; }
+.total-score .ring-value { animation: fill-ring 700ms var(--ease); }
+@keyframes fill-ring { from { stroke-dasharray: 0 100; } }
 /* 진행률을 모를 때: 짧은 막대가 왼쪽에서 오른쪽으로 되풀이해 지나간다 */
 .waiting-bar i { width: 40%; border-radius: 4px; animation: pass 1400ms var(--ease) infinite; }
 @keyframes pass { from { transform: translateX(-100%); } to { transform: translateX(250%); } }

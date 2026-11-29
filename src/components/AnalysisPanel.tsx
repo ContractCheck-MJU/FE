@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { Analysis, AnalysisStatus } from "../api/types.ts";
 import { riskLabel } from "../labels.ts";
 import { ErrorNote } from "./Feedback.tsx";
+import { ScoreRing } from "./ScoreRing.tsx";
 
 /** 이 시간이 지나도 끝나지 않으면 기다려도 된다고 알린다(초). */
 const SLOW_AFTER = 30;
@@ -101,14 +102,18 @@ function Result({ data }: { data: Analysis }) {
   const count = (level: "HIGH" | "CAUTION" | "SAFE") =>
     data.clauses.filter((clause) => clause.riskLevel === level).length;
 
+  const score = data.overallScore === null ? null : Math.round(data.overallScore);
+  // 링의 색은 계약서에서 가장 높은 위험 등급을 따른다.
+  const worst = count("HIGH") > 0 ? "HIGH" : count("CAUTION") > 0 ? "CAUTION" : "SAFE";
+
   return (
     <>
       <h2 role="status">분석 완료</h2>
-      {data.overallScore === null ? null : (
-        <p>
-          <span className="figure">{Math.round(data.overallScore)}</span>
-          <span className="muted"> / 100점</span>
-        </p>
+      {score === null ? null : (
+        <figure className="total-score">
+          <ScoreRing value={score} level={worst} label={`종합 점수 100점 중 ${score}점`} />
+          <figcaption className="meta">종합 점수 · 100점 만점</figcaption>
+        </figure>
       )}
       <p className="row">
         {(["HIGH", "CAUTION", "SAFE"] as const).map((level) => (
