@@ -876,6 +876,13 @@ export const mockApi = {
     return explanation;
   },
 
+  async getExplanation(explanationId: number) {
+    requireUser();
+    const found = Object.values(db.explanations).find((item) => item.explanationId === explanationId);
+    if (!found) fail(404, "EXPLANATION_NOT_FOUND", "설명을 찾을 수 없습니다.");
+    return copy(found);
+  },
+
   async compare(beforeContractId: number, afterContractId: number) {
     const before = contractOrThrow(beforeContractId);
     const after = contractOrThrow(afterContractId);

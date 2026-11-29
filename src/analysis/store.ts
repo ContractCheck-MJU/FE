@@ -32,3 +32,30 @@ export function forgetAnalysis(contractId: number) {
     // 지울 수 없으면 다음 조회에서 404로 다시 걸러진다.
   }
 }
+
+const explanationKey = (clauseId: number) => `explanation:${clauseId}`;
+
+export function recallExplanationId(clauseId: number): number | null {
+  try {
+    const raw = Number(localStorage.getItem(explanationKey(clauseId)));
+    return Number.isInteger(raw) && raw > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberExplanationId(clauseId: number, explanationId: number) {
+  try {
+    localStorage.setItem(explanationKey(clauseId), String(explanationId));
+  } catch {
+    // 저장소를 쓸 수 없어도 지금 화면에서는 설명을 계속 보여 준다.
+  }
+}
+
+export function forgetExplanationId(clauseId: number) {
+  try {
+    localStorage.removeItem(explanationKey(clauseId));
+  } catch {
+    // 지울 수 없으면 다음 조회에서 404로 다시 걸러진다.
+  }
+}

@@ -1,12 +1,16 @@
+import { DISCLAIMER } from "../labels.ts";
 import type {
   Analysis,
   AnalysisClause,
   AnalysisStatus,
+  Citation,
+  CitationType,
   Clause,
   ContractDetail,
   ContractStatus,
   ContractSummary,
   ContractType,
+  Explanation,
   Milestone,
   RiskLevel,
   SimilarCase,
@@ -159,5 +163,40 @@ export function normalizeMilestone(value: unknown): Milestone {
     dueDate: text(raw.dueDate ?? raw.date).slice(0, 10),
     remindDays: days,
     done: Boolean(raw.done),
+  };
+}
+
+function citationType(value: unknown): CitationType {
+  const kind = upper(value);
+  if (kind === "PRECEDENT" || kind === "KFTC_CASE") return kind;
+  return "LAW";
+}
+
+function normalizeCitation(value: unknown): Citation {
+  const raw = record(value);
+  const type = citationType(raw.type ?? raw.sourceType);
+  const sourceId = num(raw.sourceId);
+  const fallbackTitle =
+    type === "PRECEDENT" ? "관련 판례" : type === "KFTC_CASE" ? "공정위 시정 사례" : "관련 법령";
+  const score = num(raw.score);
+  return {
+    type,
+    title: text(raw.title) || (sourceId != null ? `${fallbackTitle} #${sourceId}` : fallbackTitle),
+    ref: text(raw.ref),
+    url: text(raw.url),
+    score: score ?? undefined,
+  };
+}
+
+export function normalizeExplanation(value: unknown, fallbackClauseId = 0): Explanation {
+  const raw = record(value);
+  const citations = Array.isArray(raw.citations) ? raw.citations.map(normalizeCitation) : [];
+  return {
+    explanationId: Number(raw.explanationId ?? raw.id),
+    clauseId: Number(raw.clauseId ?? fallbackClauseId),
+    text: text(raw.text),
+    suggestion: text(raw.suggestion),
+    citations,
+    disclaimer: text(raw.disclaimer, DISCLAIMER),
   };
 }

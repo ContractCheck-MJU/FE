@@ -6,6 +6,7 @@ import {
   normalizeClause,
   normalizeContractDetail,
   normalizeContractSummary,
+  normalizeExplanation,
   normalizeMilestone,
   normalizeStatus,
 } from "./normalize.ts";
@@ -201,7 +202,12 @@ export const httpApi = {
 
   async createExplanation(clauseId: number, tone: ExplanationTone) {
     const { data } = await client.post<Explanation>(`/api/v1/clauses/${clauseId}/explanations`, { tone });
-    return data;
+    return normalizeExplanation(data, clauseId);
+  },
+
+  async getExplanation(explanationId: number, clauseId = 0) {
+    const { data } = await client.get<Explanation>(`/api/v1/explanations/${explanationId}`);
+    return normalizeExplanation(data, clauseId);
   },
 
   async compare(beforeContractId: number, afterContractId: number) {

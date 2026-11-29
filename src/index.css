@@ -220,11 +220,28 @@ th.amount, td.amount { text-align: right; }
 .score-bubble { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 16px; border-radius: 16px; }
 .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
 .risk-tag { padding: 2px 12px; border-radius: 999px; background: #f4cfc8; color: #7f1d1d; font-size: 14px; line-height: 20px; }
+.risk-tag-HIGH { background: #f4cfc8; color: #7f1d1d; }
+.risk-tag-CAUTION { background: #fae7be; color: #7a4f00; }
+.risk-tag-SAFE { background: #d6efe4; color: #0f5c44; }
 /* 링 차트는 상자의 오른쪽 끝, 설명 글은 왼쪽 */
 .ring { display: block; width: 64px; height: 64px; flex: none; fill: none; stroke-width: 12; }
 .ring-track { stroke: var(--line-strong); }
 .ring-value { stroke: #d92d20; }
 .ring text { fill: var(--text); font-size: 28px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.ring-CAUTION .ring-value { stroke: var(--warn); }
+.score-note { flex-basis: 100%; font-weight: 400; }
+
+/* 계약서 상세 화면의 조항별 세부 분석 말풍선 */
+.clause-detail-toggle { margin-top: 8px; }
+.clause-chat { margin-top: 16px; }
+.clause-thread-head { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 8px; }
+.avatar-SAFE { background: var(--raised); color: var(--text-2); }
+.clause-explain-text { white-space: pre-wrap; line-height: 24px; }
+.suggestion-bubble { align-self: stretch; display: flex; flex-direction: column; gap: 4px; background: #fffbe6; border: 1px solid rgba(201, 133, 0, 0.2); }
+.suggestion-bubble p:last-child { white-space: pre-wrap; line-height: 22px; }
+.clause-citations { display: flex; flex-wrap: wrap; gap: 8px; }
+.citation-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 12px; }
+.clause-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .band { padding: 80px 0; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
 .band h2 { font-size: 28px; line-height: 40px; }

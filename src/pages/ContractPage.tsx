@@ -7,6 +7,7 @@ import { useReadingClause } from "../analysis/useReadingClause.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
+import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
@@ -169,10 +170,13 @@ export function ContractPage() {
                 id={clauseAnchor(clause.clauseId)}
               >
                 <h2>
-                  <span className="clause-name">{clause.title}</span>
+                  <span className={result?.riskLevel === "HIGH" ? "clause-name hl" : "clause-name"}>
+                    {clause.title || `조항 ${clause.no}`}
+                  </span>
                   {result ? <RiskBadge level={result.riskLevel} /> : null}
                 </h2>
                 <p className="body">{clause.text}</p>
+                {result ? <ClauseDetailCard clause={clause} result={result} /> : null}
               </section>
             );
           })}
