@@ -10,6 +10,18 @@ import { drawMark } from "../motion/highlight.ts";
 
 const contractTypes: ContractType[] = ["MONTHLY", "JEONSE"];
 
+/** 백엔드의 제목 길이 제한(ContractService.MAX_TITLE_LENGTH) */
+const MAX_TITLE_LENGTH = 200;
+
+/** 파일 이름에서 확장자를 뗀 제목. macOS 파일 이름은 한글 자모가 분리돼 올 수 있어 NFC로 합친다. */
+function titleFromFile(file: File) {
+  return file.name
+    .normalize("NFC")
+    .replace(/\.(pdf|jpe?g|png)$/i, "")
+    .trim()
+    .slice(0, MAX_TITLE_LENGTH);
+}
+
 function localFileError(file: File | null) {
   if (!file) return "파일을 선택해 주세요.";
   const name = file.name.toLowerCase();
@@ -31,6 +43,7 @@ export function UploadPage() {
   const queryClient = useQueryClient();
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
   const [title, setTitle] = useState("");
+  const [filledTitle, setFilledTitle] = useState("");
   const [contractType, setContractType] = useState<ContractType>("MONTHLY");
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -58,6 +71,12 @@ export function UploadPage() {
   function choose(next: File | null) {
     setFile(next);
     setLocalError(null);
+    if (!next || localFileError(next)) return;
+    // 직접 고쳐 쓴 제목은 지키고, 비어 있거나 자동으로 채운 그대로일 때만 새 파일 이름으로 바꾼다.
+    if (title.trim() && title !== filledTitle) return;
+    const suggested = titleFromFile(next);
+    setTitle(suggested);
+    setFilledTitle(suggested);
   }
 
   function onDrag(event: DragEvent) {
@@ -127,7 +146,12 @@ export function UploadPage() {
         </label>
         <div className="stack upload-fields">
           <Field label="제목">
-            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="신촌 원룸 월세" />
+            <input
+              value={title}
+              maxLength={MAX_TITLE_LENGTH}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="파일을 고르면 파일 이름으로 채워집니다"
+            />
           </Field>
           <div className="field">
             <span>계약 유형</span>
