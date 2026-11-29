@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ApiError, errorText } from "../api/index.ts";
+import { Art, type ArtName } from "./Art.tsx";
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -21,11 +22,20 @@ export function ErrorNote({ error }: { error: unknown }) {
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+type EmptyProps = {
+  title: string;
+  art?: ArtName;
+  action?: ReactNode;
+  children?: ReactNode;
+};
+
+export function Empty({ title, art, action, children }: EmptyProps) {
   return (
-    <div className="card">
+    <div className="card empty">
+      {art ? <Art name={art} big /> : null}
       <h2>{title}</h2>
       {children ? <p className="muted">{children}</p> : null}
+      {action}
     </div>
   );
 }

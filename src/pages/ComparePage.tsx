@@ -27,7 +27,7 @@ export function ComparePage() {
       <div className="page-head">
         <p className="eyebrow">수정 전후</p>
         <h1>두 계약서 비교</h1>
-        <p className="lede">분석이 끝난 계약서만 비교할 수 있습니다. 이용권은 빠지지 않습니다.</p>
+        <p className="lede">분석이 끝난 계약서만 비교할 수 있습니다. 크레딧은 빠지지 않습니다.</p>
       </div>
       <form className="card grid-2" onSubmit={onSubmit}>
         <Field label="수정 전">
