@@ -6,13 +6,14 @@ import { endSession, useLogout } from "../auth/useLogout.ts";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
+import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
 import { providerLabel, roleLabel } from "../labels.ts";
 
 export function MyPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const member = useQuery({ queryKey: ["member"], queryFn: () => api.member() });
+  const member = useQuery({ queryKey: ["member"], queryFn: () => api.member(), throwOnError: pageError });
   const [nickname, setNickname] = useState("");
   const [confirmText, setConfirmText] = useState("");
   const [leaving, setLeaving] = useState(false);

@@ -8,10 +8,9 @@ type AuthValue = {
   loading: boolean;
   /** 로그인 여부를 확인하지 못한 이유(서버 연결 실패·서버 오류). 로그아웃 상태(401)는 오류가 아니다. */
   error: unknown;
-  retry: () => void;
 };
 
-const AuthContext = createContext<AuthValue>({ user: null, loading: true, error: null, retry: () => {} });
+const AuthContext = createContext<AuthValue>({ user: null, loading: true, error: null });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useQuery({
@@ -29,7 +28,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: me.data ?? null,
     loading: me.isLoading && !loggedOut,
     error: loggedOut ? null : me.error,
-    retry: () => void me.refetch(),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

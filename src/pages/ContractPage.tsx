@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { forgetAnalysis } from "../analysis/store.ts";
 import { useAnalysis } from "../analysis/useAnalysis.ts";
 import { useReadingClause } from "../analysis/useReadingClause.ts";
-import { api } from "../api/index.ts";
+import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
 import { Dialog } from "../components/Dialog.tsx";
@@ -12,6 +12,7 @@ import { ErrorNote } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { ProcessSteps } from "../components/ProcessSteps.tsx";
 import { RiskBadge } from "../components/RiskBadge.tsx";
+import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
 import { contractStatusLabel, contractTypeLabel, riskLabel } from "../labels.ts";
 
@@ -32,6 +33,7 @@ export function ContractPage() {
     queryKey: ["contract", contractId],
     queryFn: () => api.getContract(contractId),
     enabled: Number.isFinite(contractId),
+    throwOnError: pageError,
   });
   const status = useQuery({
     queryKey: ["contract-status", contractId],
@@ -90,6 +92,9 @@ export function ContractPage() {
       void queryClient.invalidateQueries({ queryKey: ["credits"] });
     }
   }, [analysis.status, queryClient]);
+
+  // /contracts/abc처럼 번호가 아닌 주소는 서버에 묻지 않고 404 화면으로 보낸다.
+  if (!Number.isInteger(contractId)) throw new ApiError(404, "CONTRACT_NOT_FOUND", "계약서를 찾을 수 없습니다.");
 
   return (
     <>

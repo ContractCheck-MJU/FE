@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/index.ts";
 import { Empty, ErrorNote } from "../components/Feedback.tsx";
+import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
 
 export function NotificationsPage() {
   const queryClient = useQueryClient();
-  const list = useQuery({ queryKey: ["notifications"], queryFn: () => api.notifications() });
+  const list = useQuery({ queryKey: ["notifications"], queryFn: () => api.notifications(), throwOnError: pageError });
   const mark = useMutation({
     mutationFn: (id: number) => api.markNotificationRead(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),

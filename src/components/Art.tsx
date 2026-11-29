@@ -74,6 +74,31 @@ const drawings = {
       <path d="M62 20l4 10M76 18l-2 11" />
     </>
   ),
+  lock: (
+    <>
+      <path d="M44 44V30a16 16 0 0 1 32 0v14" />
+      <rect className="paper" x="32" y="44" width="56" height="44" rx="8" />
+      <path className="marker" d="M42 72h36v8H42z" />
+      <circle cx="60" cy="60" r="5" />
+      <path d="M60 65v11" />
+    </>
+  ),
+  hourglass: (
+    <>
+      <path className="paper" d="M38 14h44c0 20-14 26-14 34s14 14 14 34H38c0-20 14-26 14-34s-14-14-14-34z" />
+      <path className="marker" d="M44 70h32v10H44z" />
+      <path d="M32 14h56M32 82h56M48 30h24M60 48v16" />
+    </>
+  ),
+  server: (
+    <>
+      <rect className="paper" x="24" y="14" width="72" height="22" rx="4" />
+      <rect className="paper" x="24" y="40" width="72" height="22" rx="4" />
+      <rect className="raised" x="24" y="66" width="72" height="22" rx="4" />
+      <path className="marker" d="M52 47h32v8H52z" />
+      <path d="M34 25h8M34 51h8M34 77h8M56 25h28M56 51h24M68 71l12 12M80 71L68 83" />
+    </>
+  ),
   upload: (
     <>
       <path className="paper" d="M32 8h40l16 16v64H32z" />

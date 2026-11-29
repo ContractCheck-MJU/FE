@@ -5,6 +5,7 @@ import { api } from "../api/index.ts";
 import type { Milestone } from "../api/types.ts";
 import { Empty, ErrorNote } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
+import { pageError } from "../errors.ts";
 import { daysUntil, dday, formatDate } from "../format.ts";
 import { contractStatusLabel, contractTypeLabel } from "../labels.ts";
 import { drawMark } from "../motion/highlight.ts";
@@ -17,7 +18,7 @@ function nextMilestone(list: Milestone[]) {
 }
 
 export function ContractListPage() {
-  const contracts = useQuery({ queryKey: ["contracts"], queryFn: () => api.listContracts() });
+  const contracts = useQuery({ queryKey: ["contracts"], queryFn: () => api.listContracts(), throwOnError: pageError });
   const milestones = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones() });
   const next = nextMilestone(milestones.data?.items ?? []);
   const list = contracts.data?.items ?? [];

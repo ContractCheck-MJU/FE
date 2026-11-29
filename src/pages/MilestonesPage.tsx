@@ -6,6 +6,7 @@ import { Dialog } from "../components/Dialog.tsx";
 import { Empty, ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { downloadText } from "../download.ts";
+import { pageError } from "../errors.ts";
 import { daysUntil, dday, formatDate, toIsoDate } from "../format.ts";
 import { milestoneLabel } from "../labels.ts";
 
@@ -25,7 +26,7 @@ function timeline(list: Milestone[]) {
 
 export function MilestonesPage() {
   const queryClient = useQueryClient();
-  const list = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones() });
+  const list = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones(), throwOnError: pageError });
   const [dialog, setDialog] = useState<"generate" | "add" | null>(null);
   const [target, setTarget] = useState<Milestone | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["milestones"] });
