@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthProvider.tsx";
 
 const worries = ["갱신요구권 포기", "위약금", "원상복구", "연체이자"];
 const scopes = ["계약서 보관", "조항 목록", "일정", "이용권"];
-const steps = ["회원가입", "업로드", "조항 확인", "일정 정리"];
+const steps = ["카카오 로그인", "업로드", "조항 확인", "일정 정리"];
 const prices = [
   ["무료 2회", "0원"],
   ["분석 3회", "9,900원"],
@@ -123,7 +123,7 @@ export function LandingPage() {
         <div className="landing-wrap">
           <h2>조항부터 확인해 보세요</h2>
           <Link className="btn btn-yellow" to={start}>
-            회원가입하고 올리기
+            {user ? "계약서 올리기" : "로그인하고 올리기"}
           </Link>
         </div>
       </section>

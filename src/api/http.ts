@@ -105,18 +105,6 @@ function items<T>(data: { items?: T[] } | T[] | null | undefined): T[] {
 export const httpApi = {
   ensureCsrf,
 
-  async signup(input: { email: string; password: string; nickname: string }) {
-    await ensureCsrf();
-    const { data } = await client.post<AuthMe>("/api/v1/auth/signup", input);
-    return data;
-  },
-
-  async login(input: { email: string; password: string }) {
-    await ensureCsrf();
-    const { data } = await client.post<AuthMe>("/api/v1/auth/login", input);
-    return data;
-  },
-
   /** 소셜 로그인은 XHR이 아니라 페이지 이동이다. 끝나면 BE가 FRONTEND_BASE_URL로 돌려보낸다. */
   async loginWithKakao() {
     window.location.assign(`${apiBaseUrl}/oauth2/authorization/kakao`);
