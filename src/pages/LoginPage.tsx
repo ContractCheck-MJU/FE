@@ -38,7 +38,7 @@ export function LoginPage() {
       <Art name="clauses" big />
       <h1>카카오로 시작하기</h1>
       <p className="muted">
-        처음 로그인하면 계정이 만들어지고 무료 2회가 생깁니다. 위험 분석과 쉬운말 설명은 모델 연결 전에 열지 않습니다.
+        처음 로그인하면 계정이 만들어지고 무료 2회가 생깁니다. 쉬운말 설명은 아직 열지 않았습니다.
       </p>
       {oauthError ? (
         <p className="error" role="alert">

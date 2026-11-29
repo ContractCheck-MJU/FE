@@ -309,6 +309,19 @@ a.list-row:hover { background: var(--raised); }
 .document h2 { font-size: 16px; line-height: 24px; }
 .document .body { margin-top: 4px; font-size: 16px; line-height: 32px; white-space: pre-wrap; }
 .document .muted { padding-top: 24px; }
+.document h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ── 위험 분석 ── */
+.analysis { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.analysis > .between, .analysis > .bar, .analysis > .error { align-self: stretch; }
+.analysis h2 { font-size: 16px; line-height: 24px; }
+.analysis a { color: var(--text); }
+/* 진행률을 모를 때: 짧은 막대가 왼쪽에서 오른쪽으로 되풀이해 지나간다 */
+.waiting-bar i { width: 40%; border-radius: 4px; animation: pass 1400ms var(--ease) infinite; }
+@keyframes pass { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* 분석 중에는 형광펜이 조항 제목을 차례로 긋는다. 길이는 useReadingClause의 STEP_MS와 같다 */
+.article.reading .clause-name { background: linear-gradient(transparent 52%, var(--mark) 52% 92%, transparent 92%) no-repeat 0 0 / 100% 100%; animation: read 900ms var(--ease); }
+@keyframes read { from { background-size: 0% 100%; } 60% { background-size: 100% 100%; } }
 
 /* ── 일정 ── */
 .schedule { display: grid; align-items: start; gap: 24px; }
@@ -411,4 +424,6 @@ a.list-row:hover { background: var(--raised); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* 멈춘 막대는 40%만큼 진행된 것으로 읽힌다. 경과 시간만 남긴다 */
+  .waiting-bar { display: none; }
 }
