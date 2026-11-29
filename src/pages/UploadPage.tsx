@@ -5,6 +5,7 @@ import { api } from "../api/index.ts";
 import type { ContractType } from "../api/types.ts";
 import { Art } from "../components/Art.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
+import { ProcessSteps } from "../components/ProcessSteps.tsx";
 import { contractTypeLabel } from "../labels.ts";
 import { drawMark } from "../motion/highlight.ts";
 
@@ -119,6 +120,7 @@ export function UploadPage() {
         </p>
       ) : null}
       <ErrorNote error={credits.error} />
+      {upload.isPending ? <ProcessSteps status="UPLOADING" /> : null}
       <form className="upload" onSubmit={onSubmit}>
         <label
           className={dragging ? "drop dragging" : "drop"}

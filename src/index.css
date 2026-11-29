@@ -298,7 +298,9 @@ a.list-row:hover { background: var(--raised); }
 .steps li.done::before, .steps li.running::before { background: var(--text); }
 .steps li.done .dot { background: var(--text); border-color: var(--text); color: #fff; }
 .steps li.running { color: var(--text); font-weight: 600; }
-.steps li.running .dot { border: 2px solid var(--text); }
+/* 진행 중인 단계: 원의 위쪽 호가 돈다 */
+.steps li.running .dot { border: 3px solid var(--line-strong); border-top-color: var(--text); animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
 .steps li.failed { color: var(--high); font-weight: 600; }
 .steps li.failed .dot { background: var(--high); border-color: var(--high); color: #fff; }
 .reader { display: grid; align-items: start; gap: 24px; }
@@ -424,6 +426,8 @@ a.list-row:hover { background: var(--raised); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  /* 멈춘 막대는 40%만큼 진행된 것으로 읽힌다. 경과 시간만 남긴다 */
+  /* 멈춘 막대는 40%만큼 진행된 것으로 읽힌다. 단계의 도는 원과 경과 시간만 남긴다 */
   .waiting-bar { display: none; }
+  /* 진행 중 표시는 멈추면 고장처럼 보여, 작고 느리게는 계속 돌린다 */
+  .steps li.running .dot { animation: spin 1800ms linear infinite !important; }
 }
