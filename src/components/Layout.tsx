@@ -3,7 +3,9 @@ import { useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/index.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
+import { useLogout } from "../auth/useLogout.ts";
 import { Disclaimer } from "./Disclaimer.tsx";
+import { ErrorNote } from "./Feedback.tsx";
 
 const links = [
   ["/contracts", "계약서"],
@@ -19,6 +21,7 @@ export function Layout() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const onLanding = pathname === "/";
+  const logout = useLogout();
   const credits = useQuery({
     queryKey: ["credits"],
     queryFn: () => api.credits(),
@@ -42,6 +45,9 @@ export function Layout() {
                 {label}
               </NavLink>
             ))}
+            <button className="nav-logout" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
+              로그아웃
+            </button>
           </nav>
         ) : onLanding ? (
           <nav className={open ? "nav open" : "nav"} aria-label="소개 메뉴" onClick={() => setOpen(false)}>
@@ -63,6 +69,16 @@ export function Layout() {
             <span className="cta-long">{user ? "계약서 올리기" : "시작하기"}</span>
             <span className="cta-short">{user ? "올리기" : "시작"}</span>
           </NavLink>
+          {user ? (
+            <button
+              className="btn header-logout"
+              type="button"
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+            >
+              로그아웃
+            </button>
+          ) : null}
           {user || onLanding ? (
             <button className="menu-btn" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
               메뉴
@@ -71,6 +87,7 @@ export function Layout() {
         </div>
       </header>
       <main className="main">
+        <ErrorNote error={logout.error} />
         <Outlet />
       </main>
       <footer className="foot">

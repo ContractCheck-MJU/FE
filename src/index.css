@@ -61,6 +61,16 @@ h3 { font-size: 1.02rem; }
 .oauth-kakao { background: #fee500; border-color: #e6cf00; color: #191919; font-weight: 700; padding-block: 12px; }
 .btn-naver { background: #03c75a; color: white; border-color: #03c75a; }
 .btn-google { background: white; }
+.header-logout { display: none; white-space: nowrap; }
+.nav-logout {
+  border: 0;
+  border-top: 1px solid #eceef2;
+  background: transparent;
+  color: #3c424c;
+  text-align: left;
+  padding: 10px 12px;
+  cursor: pointer;
+}
 .credit-chip {
   border-radius: 999px;
   padding: 6px 10px;
@@ -308,8 +318,10 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eceef2; v
   .header-cta, .menu-btn { padding: 8px 12px; }
 }
 
-@media (min-width: 860px) {
-  .menu-btn { display: none; }
+/* 가로 메뉴와 로그아웃 버튼이 한 줄에 들어가는 폭부터 펼친다 */
+@media (min-width: 960px) {
+  .menu-btn, .nav-logout { display: none; }
+  .header-logout { display: inline-block; }
   .nav {
     display: flex;
     flex-direction: row;
@@ -320,7 +332,10 @@ th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eceef2; v
     box-shadow: none;
     margin-left: 8px;
   }
-  .nav a { padding: 6px 8px; }
+  .nav a { padding: 6px 8px; white-space: nowrap; }
+}
+
+@media (min-width: 860px) {
   .grid-2 { grid-template-columns: 1.4fr 0.8fr; }
   .grid-3 { grid-template-columns: repeat(3, 1fr); }
   .split { grid-template-columns: 240px 1fr; }
