@@ -508,7 +508,7 @@ function hasCredit() {
 function spend(refId: number) {
   if (db.credits.freeRemaining > 0) db.credits.freeRemaining -= 1;
   else if (db.credits.paidRemaining > 0) db.credits.paidRemaining -= 1;
-  else fail(402, "CREDIT_INSUFFICIENT", "남은 분석 횟수가 없습니다.");
+  else fail(402, "CREDIT_INSUFFICIENT", "남은 크레딧이 없습니다.");
   db.ledger.unshift({ type: "USE", amount: -1, refId, createdAt: now() });
 }
 
@@ -739,7 +739,7 @@ export const mockApi = {
     if (!input.title.trim()) fail(400, "VALIDATION_ERROR", "제목을 입력해 주세요.");
     if (!allowedFile(input.file)) fail(415, "UNSUPPORTED_FILE_TYPE", "PDF, JPG, PNG 파일만 올릴 수 있습니다.");
     if (input.file.size > 20 * 1024 * 1024) fail(413, "FILE_TOO_LARGE", "파일은 20MB 이하만 올릴 수 있습니다.");
-    if (!hasCredit()) fail(402, "CREDIT_INSUFFICIENT", "남은 분석 횟수가 없습니다. 이용권을 구매해 주세요.");
+    if (!hasCredit()) fail(402, "CREDIT_INSUFFICIENT", "남은 크레딧이 없습니다. 플랜을 구매해 주세요.");
     onProgress?.(0.45);
     db.seq += 1;
     const contractId = db.seq;
@@ -799,7 +799,7 @@ export const mockApi = {
       const analysisId = db.analysisByContract[contractId];
       return { analysisId, status: "DONE" as const };
     }
-    if (!hasCredit()) fail(402, "CREDIT_INSUFFICIENT", "남은 분석 횟수가 없습니다. 이용권을 구매해 주세요.");
+    if (!hasCredit()) fail(402, "CREDIT_INSUFFICIENT", "남은 크레딧이 없습니다. 플랜을 구매해 주세요.");
     db.seq += 1;
     const analysisId = db.seq;
     spend(analysisId);
@@ -978,7 +978,7 @@ export const mockApi = {
 
   async notifications(page = 0) {
     requireUser();
-    return pageOf(db.notifications, page);
+    return copy(pageOf(db.notifications, page));
   },
 
   async markNotificationRead(notificationId: number) {
@@ -1015,7 +1015,7 @@ export const mockApi = {
   async createOrder(productId: number) {
     requireUser();
     const product = products.find((item) => item.id === productId);
-    if (!product) fail(404, "PRODUCT_NOT_FOUND", "판매 중인 이용권이 아닙니다.");
+    if (!product) fail(404, "PRODUCT_NOT_FOUND", "판매 중인 플랜이 아닙니다.");
     const order: OrderRow = {
       orderId: `order_${Date.now()}`,
       amount: product.price,
@@ -1039,7 +1039,7 @@ export const mockApi = {
     }
     if (!body.paymentKey) fail(400, "VALIDATION_ERROR", "결제 키가 없습니다.");
     const product = products.find((item) => item.id === order.productId);
-    if (!product) fail(404, "PRODUCT_NOT_FOUND", "판매 중인 이용권이 아닙니다.");
+    if (!product) fail(404, "PRODUCT_NOT_FOUND", "판매 중인 플랜이 아닙니다.");
     db.seq += 1;
     const payment: PaymentRow = {
       paymentId: db.seq,
@@ -1070,7 +1070,7 @@ export const mockApi = {
     if (!payment) fail(404, "PAYMENT_NOT_FOUND", "결제 내역을 찾지 못했습니다.");
     if (payment.status === "CANCELED") fail(409, "ALREADY_CANCELED", "이미 취소된 결제입니다.");
     if (db.credits.paidRemaining < payment.creditsAdded) {
-      fail(409, "CREDIT_ALREADY_USED", "이미 사용한 이용권은 취소할 수 없습니다.");
+      fail(409, "CREDIT_ALREADY_USED", "이미 사용한 크레딧은 취소할 수 없습니다.");
     }
     payment.status = "CANCELED";
     db.credits.paidRemaining -= payment.creditsAdded;
