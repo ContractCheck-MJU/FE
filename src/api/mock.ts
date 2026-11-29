@@ -48,17 +48,10 @@ type OrderRow = Order & { productId: number; paymentId?: number };
 
 type PaymentRow = Payment & { creditsAdded: number; orderId: string };
 
-type Account = {
-  email: string;
-  password: string;
-  nickname: string;
-};
-
 type DB = {
   seq: number;
   user: AuthMe | null;
   member: Member | null;
-  accounts: Account[];
   credits: Credits;
   ledger: LedgerEntry[];
   contracts: ContractDetail[];
@@ -310,7 +303,6 @@ function fresh(): DB {
     seq: 500,
     user: null,
     member: null,
-    accounts: [],
     credits: { freeRemaining: 2, paidRemaining: 0 },
     ledger: [{ type: "GRANT", amount: 2, refId: null, createdAt: created }],
     contracts: [
@@ -467,7 +459,6 @@ function load(): DB {
   if (!raw) return fresh();
   try {
     const parsed = JSON.parse(raw) as DB;
-    if (!parsed.accounts) parsed.accounts = [];
     return parsed;
   } catch {
     return fresh();
@@ -484,25 +475,6 @@ function save() {
 function requireUser() {
   if (!db.user) fail(401, "UNAUTHORIZED", "로그인이 필요합니다.");
   return db.user;
-}
-
-function enter(email: string, nickname: string) {
-  const createdAt = db.member?.email === email ? db.member.createdAt : now();
-  db.user = {
-    id: db.member?.email === email ? db.member.id : 1,
-    nickname,
-    role: "USER",
-    provider: "local",
-  };
-  db.member = {
-    id: db.user.id,
-    nickname,
-    email,
-    role: "USER",
-    createdAt,
-  };
-  save();
-  return copy(db.user);
 }
 
 function contractOrThrow(contractId: number) {
@@ -680,30 +652,6 @@ db.contracts
 export const mockApi = {
   async ensureCsrf() {
     return undefined;
-  },
-
-  async signup(input: { email: string; password: string; nickname: string }) {
-    const email = input.email.trim().toLowerCase();
-    const nickname = input.nickname.trim();
-    if (!email.includes("@")) fail(400, "VALIDATION_ERROR", "이메일 형식이 아닙니다.");
-    if (input.password.length < 8) fail(400, "VALIDATION_ERROR", "비밀번호는 8자 이상이어야 합니다.");
-    if (!nickname || nickname.length > 50) {
-      fail(400, "VALIDATION_ERROR", "닉네임은 1자 이상 50자 이하로 입력해 주세요.");
-    }
-    if (db.accounts.some((account) => account.email === email)) {
-      fail(409, "EMAIL_EXISTS", "이미 가입한 이메일입니다.");
-    }
-    db.accounts.push({ email, password: input.password, nickname });
-    return enter(email, nickname);
-  },
-
-  async login(input: { email: string; password: string }) {
-    const email = input.email.trim().toLowerCase();
-    const account = db.accounts.find((item) => item.email === email);
-    if (!account || account.password !== input.password) {
-      fail(401, "INVALID_CREDENTIALS", "이메일 또는 비밀번호가 올바르지 않습니다.");
-    }
-    return enter(email, account.nickname);
   },
 
   /** 실제 BE처럼 닉네임만 받는다. 카카오는 이메일을 주지 않는다. */

@@ -1,15 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
 import { api } from "../api/index.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
+import { endSession, useLogout } from "../auth/useLogout.ts";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
 import { formatDate } from "../format.ts";
 import { providerLabel, roleLabel } from "../labels.ts";
 
 export function MyPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const member = useQuery({ queryKey: ["member"], queryFn: () => api.member() });
   const [nickname, setNickname] = useState("");
@@ -22,19 +21,10 @@ export function MyPage() {
       await queryClient.invalidateQueries({ queryKey: ["me"] });
     },
   });
-  const logout = useMutation({
-    mutationFn: () => api.logout(),
-    onSuccess: async () => {
-      queryClient.clear();
-      navigate("/");
-    },
-  });
+  const logout = useLogout();
   const withdraw = useMutation({
     mutationFn: () => api.withdraw(),
-    onSuccess: async () => {
-      queryClient.clear();
-      navigate("/");
-    },
+    onSuccess: endSession,
   });
   function onSave(event: FormEvent) {
     event.preventDefault();
@@ -66,7 +56,7 @@ export function MyPage() {
         </button>
       </form>
       <div className="actions">
-        <button className="btn" type="button" onClick={() => logout.mutate()}>
+        <button className="btn" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
           로그아웃
         </button>
       </div>

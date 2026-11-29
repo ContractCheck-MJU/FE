@@ -7,24 +7,9 @@ export function canUseToss() {
 
 export async function requestTossPayment(order: Order) {
   if (!tossClientKey) return;
-  const sdk = (await import(
-    /* @vite-ignore */
-    "@tosspayments/tosspayments-sdk"
-  )) as {
-    loadTossPayments: (clientKey: string) => Promise<{
-      payment: (options: { customerKey: string }) => {
-        requestPayment: (options: {
-          method: "CARD";
-          amount: { currency: "KRW"; value: number };
-          orderId: string;
-          orderName: string;
-          successUrl: string;
-          failUrl: string;
-        }) => Promise<void>;
-      };
-    }>;
-  };
-  const tossPayments = await sdk.loadTossPayments(tossClientKey);
+  // 결제할 때만 내려받는다. @vite-ignore를 붙이면 번들에서 빠져 브라우저가 패키지를 찾지 못한다.
+  const { loadTossPayments } = await import("@tosspayments/tosspayments-sdk");
+  const tossPayments = await loadTossPayments(tossClientKey);
   const payment = tossPayments.payment({ customerKey: order.customerKey });
   const origin = window.location.origin;
   await payment.requestPayment({
