@@ -385,69 +385,120 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .clause-sheet-trigger-CAUTION { background: #fff8db; border-color: rgba(201, 133, 0, 0.32); color: #8a5a00; }
 .clause-sheet-trigger-SAFE { background: var(--raised); border-color: var(--line); color: var(--text-2); }
 
-/* PC 조항 세부 설명 말풍선 툴팁 오버레이 (네이티브 Popover + CSS Anchor Positioning) */
-.clause-popover {
-  width: min(400px, calc(100vw - 32px));
+/* 조항 세부 설명 플로팅 PIP 카드 (<dialog popover="manual">) — PC·모바일 공통 드래그 이동·크기 조절 지원 */
+dialog.clause-popover {
+  position: fixed;
+  inset: auto 12px 68px 12px;
+  width: min(360px, calc(100vw - 24px));
+  height: min(400px, 48dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--text);
   overflow: visible;
+  opacity: 0;
+  transition: opacity 220ms var(--ease), transform 240ms var(--ease);
 }
-.clause-popover:popover-open { display: block; }
-@supports (position-area: block-end) {
-  .clause-popover {
-    inset: auto;
+@media (min-width: 860px) {
+  dialog.clause-popover {
+    inset: auto 24px 24px auto;
+    width: min(400px, calc(100vw - 48px));
+    height: min(500px, 65dvh);
     margin: 0;
-    position-area: block-end span-inline-start;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    padding-top: 10px;
+  }
+}
+dialog.clause-popover[data-interacting] { transition: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.clause-popover { transform: translateY(48px); }
+}
+dialog.clause-popover:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+dialog.clause-popover:popover-open:not([data-closing]) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.clause-popover:popover-open:not([data-closing]) { transform: translateY(0); }
+}
+dialog.clause-popover[data-closing] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.clause-popover[data-closing] { transform: translateY(64px); }
+}
+@starting-style {
+  dialog.clause-popover:popover-open:not([data-closing]) { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.clause-popover:popover-open:not([data-closing]) { transform: translateY(48px); }
   }
 }
 .clause-popover-card {
   position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   border: 1px solid var(--line-strong);
   border-radius: 16px;
   background: var(--card);
-  box-shadow: 0 16px 36px rgba(23, 23, 23, 0.16);
-  animation: context-pop 150ms var(--ease);
-}
-.clause-popover-card::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  right: 12px;
-  width: 12px;
-  height: 12px;
-  background: var(--card);
-  border-top: 1px solid var(--line-strong);
-  border-left: 1px solid var(--line-strong);
-  transform: rotate(45deg);
-}
-.clause-popover.is-flipped {
-  padding-top: 0;
-  padding-bottom: 10px;
-}
-.clause-popover.is-flipped .clause-popover-card::before {
-  top: auto;
-  bottom: -7px;
-  border-top: 0;
-  border-left: 0;
-  border-right: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line-strong);
+  box-shadow: 0 16px 40px rgba(23, 23, 23, 0.18);
+  overflow: hidden;
 }
 .clause-popover-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 12px 10px 16px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 10px 10px 12px; border-bottom: 1px solid var(--line); flex: none;
+  cursor: grab; touch-action: none;
+  -webkit-user-select: none; user-select: none;
+}
+.clause-popover-head * { touch-action: none; }
+.clause-popover-head.dragging,
+.clause-popover-head.dragging .pip-drag-handle { cursor: grabbing; }
+.clause-popover-head .sheet-title-row { flex: 1; min-width: 0; }
+.pip-drag-handle {
+  display: grid; place-items: center; width: 24px; height: 28px; flex: none;
+  padding: 0; border: 0; border-radius: 6px; background: transparent;
+  cursor: grab; touch-action: none;
+  -webkit-user-select: none; user-select: none;
+}
+.pip-drag-handle:hover { background: var(--raised); }
+.pip-grip {
+  width: 10px; height: 14px;
+  background-image: radial-gradient(circle, var(--text-3) 1.25px, transparent 1.3px);
+  background-size: 5px 5px;
 }
 .clause-popover-body {
-  max-height: min(64dvh, 480px);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 14px 16px 16px;
+  padding: 14px 16px 20px;
 }
+.pip-resize {
+  position: absolute; z-index: 3; display: grid; place-items: center;
+  width: 32px; height: 32px;
+  padding: 0; border: 0; background: transparent; color: var(--line-strong);
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.pip-resize svg {
+  position: absolute; width: 24px; height: 24px;
+  fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round;
+  transition: color 150ms var(--ease), stroke-width 150ms var(--ease);
+  pointer-events: none;
+}
+.pip-resize:hover,
+.pip-resize:active { color: var(--text-3); }
+.pip-resize:hover svg,
+.pip-resize:active svg { stroke-width: 3; }
+.pip-resize-nw { top: -10px; left: -10px; cursor: nwse-resize; }
+.pip-resize-nw svg { top: 4px; left: 4px; }
+.pip-resize-se { right: -10px; bottom: -10px; cursor: nwse-resize; }
+.pip-resize-se svg { right: 4px; bottom: 4px; transform: rotate(180deg); }
 
 /* 모바일 바텀 시트(<dialog>) — 아래에서 위로 슬라이드, 핸들 드래그로 높이 조절·닫기 */
 dialog.bottom-sheet {

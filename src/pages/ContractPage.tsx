@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { buildClauseLabels } from "../analysis/clauseLabel.ts";
 import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
@@ -9,7 +9,6 @@ import { useReadingClause } from "../analysis/useReadingClause.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
-import { BottomSheet } from "../components/BottomSheet.tsx";
 import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
 import { ClausePopover } from "../components/ClausePopover.tsx";
 import { Dialog } from "../components/Dialog.tsx";
@@ -20,22 +19,6 @@ import { RiskBadge } from "../components/RiskBadge.tsx";
 import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
 import { contractStatusLabel, contractTypeLabel, riskLabel } from "../labels.ts";
-
-const MOBILE_QUERY = "(max-width: 859px)";
-
-function subscribeMobile(callback: () => void) {
-  const media = window.matchMedia(MOBILE_QUERY);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-}
-
-function useIsMobile() {
-  return useSyncExternalStore(
-    subscribeMobile,
-    () => window.matchMedia(MOBILE_QUERY).matches,
-    () => false,
-  );
-}
 
 function busy(status?: ContractStatus) {
   return status === "UPLOADED" || status === "OCR" || status === "ANALYZING";
@@ -48,15 +31,11 @@ export function ContractPage() {
   const contractId = Number(params.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const isMobile = useIsMobile();
   const [confirming, setConfirming] = useState(false);
   const [sheetClauseId, setSheetClauseId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [popoverAnchor, setPopoverAnchor] = useState<HTMLElement | null>(null);
-  const toggleSuppressRef = useRef<number | null>(null);
   const closeOverlay = useCallback(() => {
     setSheetOpen(false);
-    setPopoverAnchor(null);
   }, []);
   const [lastActive, setLastActive] = useState<{ contractId: number; status: ContractStatus | null }>({
     contractId,
@@ -279,17 +258,12 @@ export function ContractPage() {
                       }
                       aria-label={`${clauseTitle} 세부 설명 보기`}
                       aria-expanded={isOpen}
-                      onPointerDown={() => {
-                        toggleSuppressRef.current = !isMobile && isOpen ? clause.clauseId : null;
-                      }}
-                      onClick={(event) => {
-                        if (toggleSuppressRef.current === clause.clauseId) {
-                          toggleSuppressRef.current = null;
+                      onClick={() => {
+                        if (isOpen) {
                           closeOverlay();
                           return;
                         }
                         setSheetClauseId(clause.clauseId);
-                        setPopoverAnchor(event.currentTarget);
                         setSheetOpen(true);
                       }}
                     >
@@ -318,25 +292,14 @@ export function ContractPage() {
             <ClauseDetailCard key={activeClause.clauseId} clause={activeClause} result={activeResult} inSheet />
           ) : null;
         return (
-          <>
-            <BottomSheet
-              open={isMobile && sheetOpen && Boolean(activeClause && activeResult)}
-              title={activeTitle}
-              badge={activeBadge}
-              onClose={closeOverlay}
-            >
-              {detailNode}
-            </BottomSheet>
-            <ClausePopover
-              open={!isMobile && sheetOpen && Boolean(activeClause && activeResult)}
-              anchorEl={popoverAnchor}
-              title={activeTitle}
-              badge={activeBadge}
-              onClose={closeOverlay}
-            >
-              {detailNode}
-            </ClausePopover>
-          </>
+          <ClausePopover
+            open={sheetOpen && Boolean(activeClause && activeResult)}
+            title={activeTitle}
+            badge={activeBadge}
+            onClose={closeOverlay}
+          >
+            {detailNode}
+          </ClausePopover>
         );
       })()}
 
