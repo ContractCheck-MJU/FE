@@ -727,6 +727,7 @@ a.list-row:hover { background: var(--raised); }
 .product h2 { font-size: 16px; line-height: 24px; font-weight: 500; }
 .price { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
 /* 결제 내역 클릭 행 */
+.history-tabs { scroll-margin-top: 72px; }
 .payment-row { padding: 0; gap: 8px; }
 .payment-row > .btn { margin-right: 16px; }
 .payment-main { min-width: 0; }
