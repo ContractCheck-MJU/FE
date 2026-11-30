@@ -1079,6 +1079,7 @@ export const mockApi = {
       orderName: order.orderName,
       amount: order.amount,
       status: "DONE",
+      method: "카드",
       approvedAt: now(),
       creditsAdded: product.credits,
       orderId: order.orderId,

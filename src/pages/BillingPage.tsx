@@ -6,7 +6,9 @@ import type { LedgerType, Payment, PaymentMethod, PaymentStatus } from "../api/t
 import { DepositAccountCard } from "../components/DepositAccountCard.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
+import { Icon } from "../components/Icons.tsx";
 import { Pagination } from "../components/Pagination.tsx";
+import { PaymentReceiptDialog } from "../components/PaymentReceiptDialog.tsx";
 import { pageError } from "../errors.ts";
 import { formatDate, formatWon } from "../format.ts";
 import { ledgerLabel, paymentLabel } from "../labels.ts";
@@ -131,6 +133,7 @@ function Payments() {
     refetchInterval: (query) =>
       query.state.data?.items.some((item) => item.status === "WAITING_FOR_DEPOSIT") ? 5000 : false,
   });
+  const [receipt, setReceipt] = useState<Payment | null>(null);
   const [target, setTarget] = useState<Payment | null>(null);
   const [reason, setReason] = useState("단순 변심");
   const cancel = useMutation({
@@ -155,6 +158,7 @@ function Payments() {
   const safePage = Math.min(page, totalPages - 1);
   const items = serverPaged ? rawItems : rawItems.slice(safePage * pageSize, (safePage + 1) * pageSize);
   const waiting = rawItems.filter((item) => item.status === "WAITING_FOR_DEPOSIT").length;
+  const activeReceipt = receipt ? (rawItems.find((item) => item.paymentId === receipt.paymentId) ?? receipt) : null;
 
   // 대기 중이던 결제가 끝나면 이용권과 사용 내역이 바뀐다.
   useEffect(() => {
@@ -174,13 +178,26 @@ function Payments() {
       {items.length > 0 ? (
         <ul className="card list">
           {items.map((payment) => (
-            <li key={payment.paymentId} className="list-row">
-              <div>
-                <h3>{payment.orderName}</h3>
-                <p className="meta">
-                  {formatWon(payment.amount)} · {paymentLabel[payment.status]} ·{" "}
-                  {payment.approvedAt ? formatDate(payment.approvedAt) : "승인 전"}
-                </p>
+            <li key={payment.paymentId} className="list-row payment-row">
+              <div className="payment-main">
+                <button
+                  type="button"
+                  className="payment-trigger"
+                  onClick={() => setReceipt(payment)}
+                  aria-label={`${payment.orderName} 결제 영수증 보기`}
+                >
+                  <span className="payment-info">
+                    <span className="row-title">{payment.orderName}</span>
+                    <span className="meta">
+                      {formatWon(payment.amount)} · {paymentLabel[payment.status]} ·{" "}
+                      {payment.approvedAt ? formatDate(payment.approvedAt) : "승인 전"}
+                    </span>
+                  </span>
+                  <span className="payment-cue" aria-hidden="true">
+                    영수증
+                    <Icon name="right" />
+                  </span>
+                </button>
                 {payment.status === "WAITING_FOR_DEPOSIT" && payment.virtualAccount ? (
                   <DepositAccountCard account={payment.virtualAccount} amount={payment.amount} />
                 ) : null}
@@ -195,6 +212,14 @@ function Payments() {
         </ul>
       ) : null}
       <Pagination page={safePage} totalPages={totalPages} onChange={setPage} />
+      <PaymentReceiptDialog
+        payment={activeReceipt}
+        onClose={() => setReceipt(null)}
+        onCancelRequest={(payment) => {
+          setReceipt(null);
+          setTarget(payment);
+        }}
+      />
       <Dialog open={target !== null} title="미사용분 취소" onClose={() => setTarget(null)}>
         <form className="stack" onSubmit={onSubmit}>
           <p className="muted">
