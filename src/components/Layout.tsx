@@ -36,7 +36,7 @@ function sectionOf(pathname: string): Section | null {
 export function Layout() {
   const { user, loading, error } = useAuth();
   const { pathname } = useLocation();
-  const isPublic = pathname === "/" || pathname === "/login";
+  const isPublic = pathname === "/" || pathname === "/login" || pathname === "/terms";
 
   // 서버에 닿지 못한 것은 로그아웃이 아니다. 로그인 화면으로 보내지 않고 오류 화면에서 다시 시도하게 한다.
   if (!isPublic && !user && error) {
@@ -46,13 +46,18 @@ export function Layout() {
 
   return (
     <div className={isPublic ? "frame guest" : "frame"}>
-      {pathname === "/" ? <SiteHeader /> : null}
+      {pathname === "/" || pathname === "/terms" ? <SiteHeader /> : null}
       {/* 로그인 확인 중인 앱 화면에는 손님용 머리글을 띄우지 않는다 */}
       <main className={isPublic || loading ? "guest-main" : "page"}>
         <Outlet />
       </main>
       <footer className="foot">
         <Disclaimer />
+        <p className="foot-links">
+          <Link to="/terms">이용약관</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/terms#privacy">개인정보 처리방침</Link>
+        </p>
       </footer>
     </div>
   );
@@ -72,8 +77,9 @@ function SiteHeader() {
             자취방 계약서
           </Link>
           <nav className={open ? "site-links open" : "site-links"} aria-label="소개 메뉴" onClick={() => setOpen(false)}>
-            <a href="#how">이용절차</a>
-            <a href="#price">플랜</a>
+            <Link to="/#how">이용절차</Link>
+            <Link to="/#price">플랜</Link>
+            <Link to="/#faq">자주 묻는 질문</Link>
             {user ? (
               <>
                 <Link className="menu-only" to="/contracts">
@@ -204,6 +210,11 @@ function AppShell() {
         </main>
         <footer className="foot">
           <Disclaimer />
+          <p className="foot-links">
+            <Link to="/terms">이용약관</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/terms#privacy">개인정보 처리방침</Link>
+          </p>
         </footer>
         <nav className="tabbar" aria-label="모바일 메뉴">
           {tabItems.map((item) => (

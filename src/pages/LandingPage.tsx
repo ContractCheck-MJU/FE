@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { Art, SignatureArt, type ArtName } from "../components/Art.tsx";
 import { HeroContract } from "../components/HeroContract.tsx";
@@ -45,12 +45,47 @@ const prices = [
   { name: "분석 20회", note: "1회당 745원", price: "14,900원" },
 ];
 
+const faqs: { q: string; a: string; linkTo?: string; linkLabel?: string }[] = [
+  {
+    q: "어떤 파일을 올릴 수 있나요?",
+    a: "PDF, JPG, PNG 파일을 20MB까지 올릴 수 있습니다. 휴대폰으로 찍은 계약서 사진도 글자를 읽어 조항 단위로 나눠 줍니다.",
+  },
+  {
+    q: "무료로 몇 번까지 확인할 수 있나요?",
+    a: "카카오 로그인으로 처음 시작하면 무료 분석 2회가 지급됩니다. 크레딧은 업로드가 아니라 위험 분석을 시작할 때 1회 차감되며, 분석이 실패하면 자동으로 복구됩니다.",
+  },
+  {
+    q: "계약서에 적힌 개인정보는 안전하게 처리되나요?",
+    a: "이름, 연락처, 주민등록번호, 주소, 계좌번호 등 민감한 정보는 분석과 쉬운말 설명에 쓰이기 전에 자동으로 가림 처리됩니다. 계약서 상세 화면에서 언제든 원본과 조항을 삭제할 수 있습니다.",
+  },
+  {
+    q: "조항별 쉬운말 설명은 크레딧이 또 차감되나요?",
+    a: "아니요. 위험 분석을 마친 계약서의 조항별 쉬운말 설명과 수정 문구 제안은 추가 크레딧 없이 확인할 수 있습니다(조항당 최대 4회).",
+  },
+  {
+    q: "분석 결과를 법률 자문으로 사용해도 되나요?",
+    a: "이 서비스는 계약서 이해를 돕기 위한 참고용 분석이며 법률 자문이 아닙니다. 중요한 계약 체결이나 분쟁 대응 전에는 반드시 변호사 등 전문가의 확인을 받으세요.",
+  },
+  {
+    q: "결제한 크레딧은 취소할 수 있나요?",
+    a: "카드 결제로 구매한 미사용 크레딧은 플랜 화면의 결제 내역에서 취소할 수 있습니다. 자세한 기준은 이용약관에서 확인하실 수 있습니다.",
+    linkTo: "/terms",
+    linkLabel: "이용약관 보기",
+  },
+];
+
 export function LandingPage() {
   const { user } = useAuth();
+  const { hash } = useLocation();
   const start = user ? "/contracts/new" : "/login";
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => (root.current ? drawOnView(root.current) : undefined), []);
+
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
 
   return (
     <div ref={root} className="landing">
@@ -157,6 +192,30 @@ export function LandingPage() {
             <Link className="btn" to={user ? "/billing" : "/login"}>
               플랜 확인
             </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="band" id="faq">
+        <div className="wrap band-split">
+          <div>
+            <h2>자주 묻는 질문</h2>
+            <p className="band-sub">사용 전에 궁금한 점을 모았어요</p>
+          </div>
+          <div className="faq-list">
+            {faqs.map((item) => (
+              <details key={item.q} className="faq-item" name="landing-faq">
+                <summary>{item.q}</summary>
+                <div className="faq-answer">
+                  <p>{item.a}</p>
+                  {item.linkTo && item.linkLabel ? (
+                    <Link className="text-btn faq-link" to={item.linkTo}>
+                      {item.linkLabel}
+                    </Link>
+                  ) : null}
+                </div>
+              </details>
+            ))}
           </div>
         </div>
       </section>

@@ -135,11 +135,11 @@ export const httpApi = {
     await client.delete("/api/v1/members/me");
   },
 
-  async listContracts(page = 0) {
-    const { data } = await client.get("/api/v1/contracts", { params: { page, size: 20 } });
+  async listContracts(page = 0, size = 20) {
+    const { data } = await client.get("/api/v1/contracts", { params: { page, size } });
     const body = data as { items?: unknown[]; page?: number; size?: number; total?: number };
     const list = items<unknown>(body).map(normalizeContractSummary);
-    return { items: list, page: body.page ?? page, size: body.size ?? 20, total: body.total ?? list.length };
+    return { items: list, page: body.page ?? page, size: body.size ?? size, total: body.total ?? list.length };
   },
 
   async getContract(contractId: number) {
@@ -301,8 +301,8 @@ export const httpApi = {
     return data;
   },
 
-  async payments(page = 0) {
-    const { data } = await client.get<Page<Payment>>("/api/v1/payments", { params: { page, size: 20 } });
+  async payments(page = 0, size = 20) {
+    const { data } = await client.get<Page<Payment>>("/api/v1/payments", { params: { page, size } });
     return data;
   },
 
@@ -319,9 +319,9 @@ export const httpApi = {
     return data;
   },
 
-  async ledger(page = 0) {
+  async ledger(page = 0, size = 10) {
     const { data } = await client.get<Page<LedgerEntry>>("/api/v1/credits/me/ledger", {
-      params: { page, size: 20 },
+      params: { page, size },
     });
     return data;
   },

@@ -696,10 +696,10 @@ export const mockApi = {
     save();
   },
 
-  async listContracts(page = 0) {
+  async listContracts(page = 0, size = 20) {
     requireUser();
     const items = [...db.contracts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return copy(pageOf(items, page));
+    return copy(pageOf(items, page, size));
   },
 
   async getContract(contractId: number) {
@@ -1091,9 +1091,9 @@ export const mockApi = {
     return { paymentId: payment.paymentId, status: "DONE" as const, creditsAdded: product.credits };
   },
 
-  async payments(page = 0) {
+  async payments(page = 0, size = 20) {
     requireUser();
-    return copy(pageOf(db.payments, page));
+    return copy(pageOf(db.payments, page, size));
   },
 
   async cancelPayment(paymentId: number, reason: string) {
@@ -1117,9 +1117,9 @@ export const mockApi = {
     return copy(db.credits);
   },
 
-  async ledger(page = 0) {
+  async ledger(page = 0, size = 10) {
     requireUser();
-    return copy(pageOf(db.ledger, page));
+    return copy(pageOf(db.ledger, page, size));
   },
 
   async searchPrecedents(q: string, type?: "LAW" | "PRECEDENT") {
