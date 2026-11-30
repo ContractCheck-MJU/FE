@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
 import { forgetAnalysis } from "../analysis/store.ts";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { useReadingClause } from "../analysis/useReadingClause.ts";
@@ -9,6 +10,7 @@ import type { ContractStatus } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
 import { BottomSheet } from "../components/BottomSheet.tsx";
 import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
+import { ClausePopover } from "../components/ClausePopover.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
@@ -49,6 +51,12 @@ export function ContractPage() {
   const [confirming, setConfirming] = useState(false);
   const [sheetClauseId, setSheetClauseId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [popoverAnchor, setPopoverAnchor] = useState<HTMLElement | null>(null);
+  const toggleSuppressRef = useRef<number | null>(null);
+  const closeOverlay = useCallback(() => {
+    setSheetOpen(false);
+    setPopoverAnchor(null);
+  }, []);
   const [lastActive, setLastActive] = useState<{ contractId: number; status: ContractStatus | null }>({
     contractId,
     status: null,
@@ -132,6 +140,19 @@ export function ContractPage() {
       void queryClient.invalidateQueries({ queryKey: ["credits"] });
     }
   }, [analysis.status, queryClient]);
+
+  // 주의·위험 조항은 분석이 끝나면 오버레이를 열기 전에도 설명과 수정 제안을 미리 불러 둔다.
+  useEffect(() => {
+    if (analysis.status !== "DONE" || !analysis.data) return;
+    for (const clause of analysis.data.clauses) {
+      if (clause.riskLevel === "SAFE") continue;
+      void queryClient.prefetchQuery({
+        queryKey: clauseExplanationKey(clause.clauseId),
+        queryFn: () => loadClauseExplanation(clause.clauseId, true),
+        staleTime: Infinity,
+      });
+    }
+  }, [analysis.status, analysis.data, queryClient]);
 
   // /contracts/abc처럼 번호가 아닌 주소는 서버에 묻지 않고 404 화면으로 보낸다.
   if (!Number.isInteger(contractId)) throw new ApiError(404, "CONTRACT_NOT_FOUND", "계약서를 찾을 수 없습니다.");
@@ -228,6 +249,7 @@ export function ContractPage() {
           {items.map((clause, index) => {
             const result = results.get(clause.clauseId);
             const clauseTitle = clause.title || `조항 ${clause.no}`;
+            const isOpen = sheetOpen && sheetClauseId === clause.clauseId;
             return (
               <section
                 key={clause.clauseId}
@@ -239,13 +261,27 @@ export function ContractPage() {
                     {clauseTitle}
                   </span>
                   {result ? <RiskBadge level={result.riskLevel} /> : null}
-                  {isMobile && result ? (
+                  {result ? (
                     <button
                       type="button"
-                      className={`clause-sheet-trigger clause-sheet-trigger-${result.riskLevel}`}
+                      className={
+                        isOpen
+                          ? `clause-sheet-trigger clause-sheet-trigger-${result.riskLevel} is-open`
+                          : `clause-sheet-trigger clause-sheet-trigger-${result.riskLevel}`
+                      }
                       aria-label={`${clauseTitle} 세부 설명 보기`}
-                      onClick={() => {
+                      aria-expanded={isOpen}
+                      onPointerDown={() => {
+                        toggleSuppressRef.current = !isMobile && isOpen ? clause.clauseId : null;
+                      }}
+                      onClick={(event) => {
+                        if (toggleSuppressRef.current === clause.clauseId) {
+                          toggleSuppressRef.current = null;
+                          closeOverlay();
+                          return;
+                        }
                         setSheetClauseId(clause.clauseId);
+                        setPopoverAnchor(event.currentTarget);
                         setSheetOpen(true);
                       }}
                     >
@@ -254,7 +290,6 @@ export function ContractPage() {
                   ) : null}
                 </h2>
                 <p className="body">{clause.text}</p>
-                {!isMobile && result ? <ClauseDetailCard clause={clause} result={result} /> : null}
               </section>
             );
           })}
@@ -267,17 +302,32 @@ export function ContractPage() {
           ? items.find((item) => item.clauseId === sheetClauseId) ?? null
           : null;
         const activeResult = activeClause ? results.get(activeClause.clauseId) ?? null : null;
+        const activeTitle = activeClause ? activeClause.title || `조항 ${activeClause.no}` : "";
+        const activeBadge = activeResult ? <RiskBadge level={activeResult.riskLevel} /> : null;
+        const detailNode =
+          activeClause && activeResult ? (
+            <ClauseDetailCard key={activeClause.clauseId} clause={activeClause} result={activeResult} inSheet />
+          ) : null;
         return (
-          <BottomSheet
-            open={isMobile && sheetOpen && Boolean(activeClause && activeResult)}
-            title={activeClause ? activeClause.title || `조항 ${activeClause.no}` : ""}
-            badge={activeResult ? <RiskBadge level={activeResult.riskLevel} /> : null}
-            onClose={() => setSheetOpen(false)}
-          >
-            {activeClause && activeResult ? (
-              <ClauseDetailCard key={activeClause.clauseId} clause={activeClause} result={activeResult} inSheet />
-            ) : null}
-          </BottomSheet>
+          <>
+            <BottomSheet
+              open={isMobile && sheetOpen && Boolean(activeClause && activeResult)}
+              title={activeTitle}
+              badge={activeBadge}
+              onClose={closeOverlay}
+            >
+              {detailNode}
+            </BottomSheet>
+            <ClausePopover
+              open={!isMobile && sheetOpen && Boolean(activeClause && activeResult)}
+              anchorEl={popoverAnchor}
+              title={activeTitle}
+              badge={activeBadge}
+              onClose={closeOverlay}
+            >
+              {detailNode}
+            </ClausePopover>
+          </>
         );
       })()}
 

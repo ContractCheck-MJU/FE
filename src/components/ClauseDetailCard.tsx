@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { forgetExplanationId, recallExplanationId, rememberExplanationId } from "../analysis/store.ts";
+import { useState } from "react";
+import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
+import { recallExplanationId, rememberExplanationId } from "../analysis/store.ts";
 import { api, ApiError } from "../api/index.ts";
-import type { AnalysisClause, Clause, Explanation, RiskLevel } from "../api/types.ts";
+import type { AnalysisClause, Clause, RiskLevel } from "../api/types.ts";
 import { CitationList } from "./CitationList.tsx";
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
@@ -15,43 +16,37 @@ type Props = {
 };
 
 const senderLabel: Record<RiskLevel, string> = {
-  HIGH: "서명 전에 확인할 문장",
-  CAUTION: "한 번 더 확인할 문장",
+  HIGH: "서명 전에 확인할 조항",
+  CAUTION: "한 번 더 확인할 조항",
   SAFE: "조항 분석 결과",
 };
 
 export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
   const queryClient = useQueryClient();
-  const [savedId, setSavedId] = useState<number | null>(() => recallExplanationId(clause.clauseId));
-  const [expanded, setExpanded] = useState<boolean>(
-    () => inSheet || result.riskLevel !== "SAFE" || recallExplanationId(clause.clauseId) !== null,
-  );
-  const [created, setCreated] = useState<Explanation | null>(null);
+  const autoLoad = result.riskLevel !== "SAFE";
+  const [hasSaved] = useState<boolean>(() => recallExplanationId(clause.clauseId) !== null);
+  const [expanded, setExpanded] = useState<boolean>(() => inSheet || autoLoad || hasSaved);
 
-  const recalled = useQuery({
-    queryKey: ["explanation", savedId],
-    queryFn: () => api.getExplanation(savedId as number, clause.clauseId),
-    enabled: savedId !== null && created === null,
+  const loaded = useQuery({
+    queryKey: clauseExplanationKey(clause.clauseId),
+    queryFn: () => loadClauseExplanation(clause.clauseId, autoLoad),
+    enabled: autoLoad || hasSaved,
+    staleTime: Infinity,
+    gcTime: Infinity,
   });
-
-  useEffect(() => {
-    if (recalled.error instanceof ApiError && recalled.error.status === 404) {
-      forgetExplanationId(clause.clauseId);
-    }
-  }, [recalled.error, clause.clauseId]);
 
   const explain = useMutation({
     mutationFn: () => api.createExplanation(clause.clauseId, "기본"),
     onSuccess: (data) => {
-      setCreated(data);
-      setSavedId(data.explanationId);
       rememberExplanationId(clause.clauseId, data.explanationId);
-      queryClient.setQueryData(["explanation", data.explanationId], data);
+      queryClient.setQueryData(clauseExplanationKey(clause.clauseId), data);
     },
   });
 
-  const explanation = created ?? recalled.data ?? null;
-  const usedUp = explain.error instanceof ApiError && explain.error.code === "REGENERATE_LIMIT";
+  const explanation = loaded.data ?? null;
+  const loadingInitial = loaded.isLoading && !explanation;
+  const activeError = explain.error ?? loaded.error;
+  const usedUp = activeError instanceof ApiError && activeError.code === "REGENERATE_LIMIT";
 
   if (!inSheet && !expanded) {
     return (
@@ -74,16 +69,34 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
       <div className="thread">
         <div className="clause-thread-head">
           <p className="sender">{senderLabel[result.riskLevel]}</p>
-          {!inSheet && result.riskLevel === "SAFE" ? (
-            <button className="text-btn meta" type="button" onClick={() => setExpanded(false)}>
-              접기
-            </button>
-          ) : null}
+          <div className="clause-head-actions">
+            {explanation && !loadingInitial ? (
+              <button
+                className={explain.isPending ? "icon-btn clause-refresh is-spinning" : "icon-btn clause-refresh"}
+                type="button"
+                aria-label="다시 설명"
+                title="다시 설명"
+                disabled={explain.isPending || Boolean(usedUp)}
+                onClick={() => explain.mutate()}
+              >
+                <Icon name="refresh" />
+              </button>
+            ) : null}
+            {!inSheet && result.riskLevel === "SAFE" ? (
+              <button className="text-btn meta" type="button" onClick={() => setExpanded(false)}>
+                접기
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        {explanation ? (
-          <p className="bubble clause-explain-text">{explanation.text}</p>
+        {loadingInitial ? (
+          <p className="bubble muted" role="status">
+            {autoLoad ? "쉬운말 설명과 수정 제안을 불러오는 중…" : "저장된 설명을 불러오는 중…"}
+          </p>
         ) : null}
+
+        {explanation ? <p className="bubble clause-explain-text">{explanation.text}</p> : null}
 
         {result.riskLevel !== "SAFE" && explanation?.suggestion ? (
           <div className="bubble suggestion-bubble">
@@ -94,27 +107,26 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
 
         {explanation && explanation.citations.length > 0 ? <CitationList citations={explanation.citations} /> : null}
 
-        <div className="clause-detail-actions">
-          <button
-            className={explanation ? "btn btn-quiet" : "btn"}
-            type="button"
-            disabled={explain.isPending || recalled.isLoading || Boolean(usedUp)}
-            onClick={() => explain.mutate()}
-          >
-            {explain.isPending
-              ? "쉬운말 설명을 만드는 중…"
-              : recalled.isLoading
-                ? "저장된 설명을 불러오는 중…"
-                : explanation
-                  ? "다시 설명"
-                  : result.riskLevel === "SAFE"
-                    ? "쉬운말 설명 보기"
-                    : "쉬운말 설명·수정 제안 보기"}
-          </button>
-          {usedUp ? <span className="meta">이 조항은 더 이상 다시 설명할 수 없습니다.</span> : null}
-        </div>
+        {!loadingInitial && !explanation ? (
+          <div className="clause-detail-actions">
+            <button
+              className="btn"
+              type="button"
+              disabled={explain.isPending || Boolean(usedUp)}
+              onClick={() => explain.mutate()}
+            >
+              {explain.isPending
+                ? "쉬운말 설명을 만드는 중…"
+                : result.riskLevel === "SAFE"
+                  ? "쉬운말 설명 보기"
+                  : "쉬운말 설명·수정 제안 보기"}
+            </button>
+          </div>
+        ) : null}
 
-        <ErrorNote error={explain.error} />
+        {usedUp ? <span className="meta">이 조항은 더 이상 다시 설명할 수 없습니다.</span> : null}
+
+        <ErrorNote error={activeError} />
         {explanation ? <Disclaimer text={explanation.disclaimer} /> : null}
       </div>
     </div>
