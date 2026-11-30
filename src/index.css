@@ -866,18 +866,53 @@ a.list-row:hover { background: var(--raised); }
 .calendar { padding: 16px; }
 .calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .calendar-head h2 { font-size: 16px; line-height: 24px; }
-.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .calendar-grid b { padding: 4px 0; color: var(--text-3); font-size: 12px; font-weight: 400; }
 .calendar-grid b.calendar-sun { color: var(--high); }
-.calendar-grid > span { position: relative; display: grid; place-items: center; height: 36px; border-radius: 8px; }
+.calendar-blank { display: block; height: 36px; }
+.calendar-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease), transform 120ms var(--ease);
+}
+.calendar-day:hover { background: var(--raised); }
+.calendar-day:active { transform: scale(0.94); }
+.calendar-day:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.calendar-day.calendar-red { color: var(--high); }
+.calendar-day.is-selected {
+  background: #e4e4e7;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+}
+.calendar-day.is-selected:hover { background: #dcdce0; }
+.calendar-day.today {
+  background: var(--text);
+  color: #fff;
+  font-weight: 700;
+}
+.calendar-day.today:hover { background: #2e2e2e; }
+.calendar-day.today.is-selected {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--line-strong);
+}
 .calendar-grid em { padding: 0 4px; font-style: normal; font-weight: 600; }
-.calendar-grid .today { box-shadow: inset 0 0 0 1px var(--text); }
-.calendar-grid .calendar-red { color: var(--high); }
+.calendar-day.today .hl {
+  background: linear-gradient(transparent 78%, var(--mark) 78% 100%) no-repeat 0 0 / 100% 100%;
+}
 .calendar-dot {
   position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%;
   background: var(--text-3);
 }
 .calendar-dot-holiday { background: var(--high); }
+.calendar-day.today .calendar-dot { background: rgba(255, 255, 255, 0.72); }
+.calendar-day.today .calendar-dot-holiday { background: #f87171; }
 .calendar-holidays {
   display: flex; flex-wrap: wrap; gap: 6px 12px;
   margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
