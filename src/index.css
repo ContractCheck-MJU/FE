@@ -530,6 +530,8 @@ dialog.bottom-sheet[data-dragging] .sheet-handle-btn { cursor: grabbing; }
 .list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 64px; padding: 12px 20px; border-top: 1px solid var(--line); text-decoration: none; }
 .list-row:first-child, .list-head + .list-row { border-top: 0; } /* 좁은 폭에서는 머리줄이 숨어 선이 겹친다 */
 a.list-row:hover { background: var(--raised); }
+.contract-row { -webkit-touch-callout: none; user-select: none; transition: background-color 150ms var(--ease); }
+.contract-row.pressing { background: var(--raised); }
 .row-title { display: block; font-size: 16px; line-height: 24px; font-weight: 500; }
 .narrow-only { display: block; }
 .contract-row .wide-only, .list-head { display: none; }
