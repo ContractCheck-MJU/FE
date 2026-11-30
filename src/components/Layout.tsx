@@ -12,6 +12,8 @@ import {
   markBrowserNotificationPrompted,
 } from "../notifications/browser.ts";
 import { useAnalysisNotifications } from "../notifications/useAnalysisNotifications.ts";
+import { useNotificationActions, useNotificationAlerts } from "../notifications/useNotifications.ts";
+
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
@@ -38,6 +40,20 @@ function sectionOf(pathname: string): Section | null {
   if (pathname.startsWith("/contracts")) return "contracts";
   if (pathname.startsWith("/billing") || pathname === "/credits") return "billing";
   return Object.values(items).find((item) => item.to === pathname)?.section ?? null;
+}
+
+/** 읽지 않은 알림 건수를 겹쳐 보여 주는 종 아이콘. 읽는 이름은 감싸는 링크가 알려 준다. */
+function BellIcon({ count }: { count: number }) {
+  return (
+    <span className="bell">
+      <Icon name="bell" />
+      {count > 0 ? (
+        <span className="bell-badge" aria-hidden="true">
+          {count > 99 ? "99+" : count}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 function SiteFooter() {
@@ -164,6 +180,8 @@ function AppShell() {
   const current = sectionOf(pathname);
   const logout = useLogout();
   const { toast, dismissToast } = useAnalysisNotifications();
+  const alerts = useNotificationAlerts();
+  const { read } = useNotificationActions();
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
 
   // 처음 앱에 들어왔을 때 브라우저 알림 허용을 한 번 요청한다.
@@ -181,15 +199,14 @@ function AppShell() {
 
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
   const contracts = useQuery({ queryKey: ["contracts"], queryFn: () => api.listContracts() });
-  const notifications = useQuery({ queryKey: ["notifications"], queryFn: () => api.notifications() });
 
   const remaining = credits.data ? credits.data.freeRemaining + credits.data.paidRemaining : null;
   const creditText = remaining == null ? "플랜" : `${remaining}회 남음`;
-  const unread = notifications.data?.items.filter((item) => !item.readAt).length ?? 0;
+  const unread = alerts.unread;
+  const unreadLabel = unread ? `알림, 읽지 않음 ${unread}건` : "알림";
 
   const counts: Partial<Record<Section, string | number>> = {
     contracts: contracts.data?.total || undefined,
-    notifications: unread || undefined,
     billing: remaining == null ? undefined : creditText,
   };
 
@@ -205,8 +222,14 @@ function AppShell() {
         </Link>
         <nav className="side-nav" aria-label="주요 메뉴">
           {sideItems.map((item) => (
-            <Link key={item.to} className="nav-row" to={item.to} aria-current={current === item.section ? "page" : undefined}>
-              <Icon name={item.icon} />
+            <Link
+              key={item.to}
+              className="nav-row"
+              to={item.to}
+              aria-current={current === item.section ? "page" : undefined}
+              aria-label={item.section === "notifications" ? unreadLabel : undefined}
+            >
+              {item.section === "notifications" ? <BellIcon count={unread} /> : <Icon name={item.icon} />}
               {item.label}
               {counts[item.section] != null ? <span className="count">{counts[item.section]}</span> : null}
             </Link>
@@ -237,9 +260,8 @@ function AppShell() {
           <Link className="btn btn-quiet credit" to="/billing">
             {creditText}
           </Link>
-          <Link className="icon-btn" to="/notifications" aria-label={unread ? `알림, 읽지 않음 ${unread}건` : "알림"}>
-            <Icon name="bell" />
-            {unread ? <span className="dot-unread" /> : null}
+          <Link className="icon-btn" to="/notifications" aria-label={unreadLabel}>
+            <BellIcon count={unread} />
           </Link>
           <button
             className="icon-btn"
@@ -279,11 +301,47 @@ function AppShell() {
           </div>
           <div className="toast-actions">
             {pathname !== `/contracts/${toast.contractId}` ? (
-              <Link className="btn btn-primary" to={`/contracts/${toast.contractId}`} onClick={dismissToast}>
+              <Link
+                className="btn btn-primary"
+                to={`/contracts/${toast.contractId}`}
+                onClick={() => {
+                  // 결과를 보러 가면 이 계약의 분석 알림은 확인한 것이다.
+                  for (const item of alerts.items) {
+                    if (!item.readAt && item.contractId === toast.contractId && item.type.startsWith("ANALYSIS_")) {
+                      read.mutate(item.notificationId);
+                    }
+                  }
+                  dismissToast();
+                }}
+              >
                 결과 보기
               </Link>
             ) : null}
             <button className="icon-btn" type="button" aria-label="알림 닫기" onClick={dismissToast}>
+              <Icon name="close" />
+            </button>
+          </div>
+        </aside>
+      ) : alerts.toast ? (
+        <aside className="toast-banner" role="status" aria-live="polite">
+          <div className="toast-body">
+            <strong>결제 완료</strong>
+            <p className="muted">{alerts.toast.title}</p>
+          </div>
+          <div className="toast-actions">
+            {pathname !== "/billing" ? (
+              <Link
+                className="btn btn-primary"
+                to="/billing"
+                onClick={() => {
+                  if (alerts.toast) read.mutate(alerts.toast.notificationId);
+                  alerts.dismissToast();
+                }}
+              >
+                플랜 보기
+              </Link>
+            ) : null}
+            <button className="icon-btn" type="button" aria-label="알림 닫기" onClick={alerts.dismissToast}>
               <Icon name="close" />
             </button>
           </div>

@@ -267,7 +267,12 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
 .mobile-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); background: var(--card); }
 .mobile-top .credit { margin-left: auto; padding: 0 8px; }
-.dot-unread { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--high); }
+.bell { position: relative; display: inline-flex; flex: none; }
+.bell-badge {
+  position: absolute; top: -7px; left: 9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--high); color: #fff; font-size: 10px; line-height: 16px; font-weight: 700; text-align: center;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
 .nav-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-2); text-align: left; text-decoration: none; }
 .nav-row:hover { background: var(--raised); color: var(--text); }
 .nav-row[aria-current] { background: var(--raised); border-color: var(--line); color: var(--text); font-weight: 500; }
@@ -963,9 +968,22 @@ a.list-row:hover { background: var(--raised); }
 .deposit dt { color: var(--text-3); }
 .deposit dd { margin: 0; font-variant-numeric: tabular-nums; }
 .deposit-number { font-size: 16px; font-weight: 600; user-select: all; }
-.notice { grid-template-columns: 8px minmax(0, 1fr) auto; }
+.notice-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.notice-tabs .icon { width: 16px; height: 16px; }
+.notice-list li + li { border-top: 1px solid var(--line); }
+.notice {
+  grid-template-columns: 8px minmax(0, 1fr); width: 100%; border: 0; background: transparent; text-align: left;
+  -webkit-touch-callout: none; user-select: none; transition: background-color 150ms var(--ease);
+}
 .notice i { width: 8px; height: 8px; border-radius: 50%; background: var(--high); }
+.notice .meta { display: block; }
+.notice:hover, .notice.pressing { background: var(--raised); }
+/* 확인한 알림은 회색으로 가라앉힌다 */
+.notice.read { background: var(--raised); }
 .notice.read i { background: transparent; }
+.notice.read .row-title { color: var(--text-3); font-weight: 400; }
+.notice.read:hover, .notice.read.pressing { background: var(--line); }
+.notice:focus-visible { outline-offset: -2px; } /* 카드가 넘친 부분을 잘라 안쪽에 그린다 */
 .notice-perm-granted { background: #e4f4eb; color: #0f5c44; }
 .notice-perm-denied { background: #fdecea; color: #8f1616; }
 

@@ -342,7 +342,7 @@ export function BillingSuccessPage() {
 
   useEffect(() => {
     if (!finished) return;
-    for (const key of ["credits", "payments", "ledger"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ["credits", "payments", "ledger", "notifications"]) void queryClient.invalidateQueries({ queryKey: [key] });
   }, [finished, queryClient]);
 
   let message = "결제를 확인하고 있습니다.";

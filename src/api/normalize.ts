@@ -12,6 +12,7 @@ import type {
   ContractType,
   Explanation,
   Milestone,
+  NotificationItem,
   RiskLevel,
   SimilarCase,
 } from "./types.ts";
@@ -151,6 +152,20 @@ export function normalizeAnalysis(value: unknown): Analysis {
         explanationId: clause.explanationId == null ? null : Number(clause.explanationId),
       } satisfies AnalysisClause;
     }),
+  };
+}
+
+/** 백엔드는 id·channel·read로 준다. 읽은 시각은 알 수 없어 보낸 시각을 대신 쓴다. */
+export function normalizeNotification(value: unknown): NotificationItem {
+  const raw = record(value);
+  const sentAt = text(raw.sentAt);
+  return {
+    notificationId: Number(raw.notificationId ?? raw.id),
+    type: text(raw.type ?? raw.channel),
+    contractId: num(raw.contractId),
+    title: text(raw.title),
+    sentAt,
+    readAt: raw.readAt ? text(raw.readAt) : raw.read === true ? sentAt : null,
   };
 }
 
