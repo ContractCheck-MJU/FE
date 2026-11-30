@@ -40,6 +40,8 @@ type Draft = {
   lowConfidence: boolean;
   evidence: string;
   similarCases: SimilarCase[];
+  /** 계약서 문장 형태의 수정 문구. 고칠 필요가 없는 조항에는 없다 */
+  suggestion?: string;
 };
 
 type StoredClause = Clause & Omit<Draft, "title" | "text">;
@@ -103,6 +105,7 @@ const riskyDraft: Draft[] = [
     score: 0.61,
     lowConfidence: false,
     evidence: "1년으로 적혀 있어도 임차인은 2년 거주를 주장할 수 있습니다.",
+    suggestion: "임대차 기간은 2026.03.01부터 2028.02.29까지(2년)로 한다.",
     similarCases: [],
   },
   {
@@ -113,6 +116,7 @@ const riskyDraft: Draft[] = [
     score: 0.93,
     lowConfidence: false,
     evidence: "주택임대차보호법상 갱신요구권을 미리 포기하는 약정은 임차인에게 불리합니다.",
+    suggestion: "임차인은 주택임대차보호법에 따라 계약갱신요구권을 행사할 수 있다.",
     similarCases: [renewalCase],
   },
   {
@@ -123,6 +127,7 @@ const riskyDraft: Draft[] = [
     score: 0.9,
     lowConfidence: false,
     evidence: "손해배상 예정액이 실제 손해에 비해 과다하면 감액을 다툴 수 있습니다.",
+    suggestion: "임차인이 계약을 위반하면 임대인은 실제 손해의 범위에서 위약금을 정산하고, 남은 보증금은 임차인에게 반환한다.",
     similarCases: [penaltyCase],
   },
   {
@@ -133,6 +138,7 @@ const riskyDraft: Draft[] = [
     score: 0.84,
     lowConfidence: false,
     evidence: "시간이 지나 생기는 통상 손모까지 임차인에게 지우면 불공정할 수 있습니다.",
+    suggestion: "퇴거 시 임차인은 고의·과실로 생긴 훼손만 원상복구하며, 통상적인 사용에 따른 손모는 임대인이 부담한다.",
     similarCases: [],
   },
   {
@@ -143,6 +149,7 @@ const riskyDraft: Draft[] = [
     score: 0.88,
     lowConfidence: false,
     evidence: "차임 연체를 이유로 한 해지는 원칙적으로 2기 연체가 기준입니다.",
+    suggestion: "임차인의 차임 연체액이 2기의 차임액에 달하는 때에는 임대인은 계약을 해지할 수 있다.",
     similarCases: [],
   },
   {
@@ -206,6 +213,7 @@ const saferDraft: Draft[] = [
     score: 0.44,
     lowConfidence: true,
     evidence: "반려동물 허용 자체보다 훼손 범위가 넓게 읽힐 수 있어 주의 등급입니다.",
+    suggestion: "임차인은 소형 반려동물 1마리를 키울 수 있다. 반려동물로 인해 생긴 훼손만 원상복구한다.",
     similarCases: [],
   },
 ];
@@ -268,6 +276,7 @@ function makeClauses(draft: Draft[], startId: number): StoredClause[] {
     lowConfidence: item.lowConfidence,
     evidence: item.evidence,
     similarCases: item.similarCases,
+    suggestion: item.suggestion,
   }));
 }
 
@@ -341,7 +350,7 @@ function fresh(): DB {
         explanationId: 701,
         clauseId: 102,
         text: "계약이 끝나갈 때 임차인이 ‘한 번 더 살겠다’고 말할 권리를 미리 포기하라는 내용입니다. 법으로 보장된 권리를 계약서에서 빼면 나중에 불리해질 수 있습니다.",
-        suggestion: "이 조항은 삭제하는 편이 안전합니다.",
+        suggestion: "임차인은 주택임대차보호법에 따라 계약갱신요구권을 행사할 수 있다.",
         citations: [
           {
             type: "LAW",
@@ -884,12 +893,7 @@ export const mockApi = {
       text: easy
         ? `아주 짧게 말하면, 이 문장은 ${found.riskType}과 관련됩니다. ${found.evidence}`
         : `${found.title}은 ${found.riskType} 조항입니다. ${found.evidence}`,
-      suggestion:
-        found.riskLevel === "HIGH"
-          ? found.similarCases.some((item) => item.afterIsDeletion)
-            ? "비슷한 시정 사례는 이 문장을 삭제했습니다. 삭제 권고입니다."
-            : "시정 사례의 수정 방향을 참고해 범위를 좁히는 문장으로 바꾸는 편이 낫습니다."
-          : "당장 고치지 않아도 되는 조항으로 보입니다. 날짜와 금액만 다시 확인하세요.",
+      suggestion: found.suggestion ?? "당장 고치지 않아도 되는 조항으로 보입니다. 날짜와 금액만 다시 확인하세요.",
       citations: [
         {
           type: "LAW",

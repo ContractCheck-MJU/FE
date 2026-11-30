@@ -368,7 +368,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .explain-bubble { align-self: stretch; display: flex; flex-direction: column; gap: 4px; }
 .clause-explain-text { white-space: pre-wrap; line-height: 24px; }
 .suggestion-bubble { align-self: stretch; display: flex; flex-direction: column; gap: 4px; background: #fffbe6; border: 1px solid rgba(201, 133, 0, 0.2); }
-.suggestion-bubble p:last-child { white-space: pre-wrap; line-height: 22px; }
+.suggestion-text { white-space: pre-wrap; line-height: 22px; }
+.suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .clause-citations { display: flex; flex-direction: column; align-self: stretch; gap: 8px; }
 .citation { border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 .citation summary { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; }
@@ -808,6 +809,19 @@ a.list-row:hover { background: var(--raised); }
 .document .body { margin-top: 4px; font-size: 16px; line-height: 32px; white-space: pre-wrap; }
 .document .muted { padding-top: 24px; }
 .document h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 문구 교체: 원본·비교·교체본 전환은 본문을 내려 읽는 동안에도 위에 남는다 */
+.compare-bar {
+  position: sticky; top: 56px; z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin-top: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); background: var(--card);
+}
+.document.has-compare .article { scroll-margin-top: 148px; }
+.clause-old { text-decoration: none; }
+/* 취소선. 형광펜처럼 slice(기본값)라서 폭을 늘리면 첫 줄부터 차례로 그어진다 */
+.clause-strike { color: var(--text-3); background: linear-gradient(var(--high), var(--high)) no-repeat 0 55% / 100% 2px; }
+.clause-new { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #e6f5ee; }
+.clause-new-label { color: #0f5c44; font-size: 12px; line-height: 16px; font-weight: 600; }
+.clause-new ins { text-decoration: none; }
 
 /* ── 위험 분석 ── */
 .analysis { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
@@ -1108,6 +1122,8 @@ a.list-row:hover { background: var(--raised); }
   .reader-panel { position: sticky; top: 24px; order: 2; }
   .toc { display: block; max-height: 60vh; overflow: auto; }
   .document { padding: 48px 40px; }
+  .compare-bar { top: 0; }
+  .document.has-compare .article { scroll-margin-top: 64px; }
   .schedule { grid-template-columns: 320px minmax(0, 1fr); }
   .grid-2 { grid-template-columns: 1.4fr 0.8fr; }
   .grid-3 { grid-template-columns: repeat(3, 1fr); }

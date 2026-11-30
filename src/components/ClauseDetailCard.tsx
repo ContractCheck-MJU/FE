@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { clauseExplanationKey, loadClauseExplanation, savedExplanationId } from "../analysis/explanation.ts";
+import { replacementText } from "../analysis/replacement.ts";
 import { rememberExplanationId } from "../analysis/store.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { AnalysisClause, Clause, RiskLevel } from "../api/types.ts";
@@ -13,6 +14,10 @@ type Props = {
   clause: Clause;
   result: AnalysisClause;
   inSheet?: boolean;
+  /** 계약서 본문에 바꿔 넣은 문구 */
+  replaced?: string;
+  onReplace: (text: string) => void;
+  onRestore: () => void;
 };
 
 const senderLabel: Record<RiskLevel, string> = {
@@ -21,7 +26,7 @@ const senderLabel: Record<RiskLevel, string> = {
   SAFE: "조항 분석 결과",
 };
 
-export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
+export function ClauseDetailCard({ clause, result, inSheet = false, replaced, onReplace, onRestore }: Props) {
   const queryClient = useQueryClient();
   const autoLoad = result.riskLevel !== "SAFE";
   const [hasSaved] = useState<boolean>(() => savedExplanationId(clause.clauseId, result.explanationId ?? null) !== null);
@@ -48,6 +53,8 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
   const generating = explain.isPending || (loadingInitial && !hasSaved);
   const activeError = explain.error ?? loaded.error;
   const usedUp = activeError instanceof ApiError && activeError.code === "REGENERATE_LIMIT";
+  const suggestion = result.riskLevel !== "SAFE" ? explanation?.suggestion : undefined;
+  const nextText = suggestion ? replacementText(suggestion, clause.text) : "";
 
   if (!inSheet && !expanded) {
     return (
@@ -104,10 +111,27 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
           </div>
         ) : null}
 
-        {result.riskLevel !== "SAFE" && explanation?.suggestion ? (
+        {suggestion ? (
           <div className="bubble suggestion-bubble">
             <p className="eyebrow">수정 제안</p>
-            <p>{explanation.suggestion}</p>
+            <p className="suggestion-text">{suggestion}</p>
+            <div className="suggestion-actions">
+              {replaced !== nextText ? (
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  disabled={explain.isPending}
+                  onClick={() => onReplace(nextText)}
+                >
+                  {replaced === undefined ? "문구 교체" : "새 문구로 교체"}
+                </button>
+              ) : null}
+              {replaced !== undefined ? (
+                <button className="btn" type="button" onClick={onRestore}>
+                  원래대로
+                </button>
+              ) : null}
+            </div>
           </div>
         ) : null}
 
