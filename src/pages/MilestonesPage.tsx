@@ -159,8 +159,9 @@ function SwipeableMilestoneRow({
     const content = contentRef.current;
     if (!row || !track || !content) return;
 
-    const activateThreshold = 0.78;
-    const commitThreshold = 0.35;
+    const activateThreshold = 0.75;
+    // 40% 이상 왼쪽으로 스와이프(보이는 영역 60% 미만)하면 삭제 확인 모달을 연다.
+    const commitThreshold = 0.6;
     let innerObserver: IntersectionObserver | null = null;
 
     const viewportObserver = new IntersectionObserver((entries) => {
