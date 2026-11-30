@@ -12,6 +12,14 @@ export function toIsoDate(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** 날짜와 시각(예: 2026.12.01 10:30). 읽지 못하면 받은 값을 그대로 보여 준다. */
+export function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return `${formatDate(value)} ${time}`;
+}
+
 export function formatWon(amount: number) {
   return `${new Intl.NumberFormat("ko-KR").format(amount)}원`;
 }

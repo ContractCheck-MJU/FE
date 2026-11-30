@@ -20,7 +20,8 @@ export type MilestoneType =
   | "END"
   | "CUSTOM";
 export type LedgerType = "GRANT" | "USE" | "REFUND" | "RESTORE";
-export type PaymentStatus = "READY" | "DONE" | "CANCELED" | "FAILED";
+export type PaymentStatus = "READY" | "IN_PROGRESS" | "WAITING_FOR_DEPOSIT" | "DONE" | "CANCELED" | "FAILED";
+export type PaymentMethod = "CARD" | "VIRTUAL_ACCOUNT";
 export type ExplanationTone = "기본" | "아주쉽게";
 
 export type Page<T> = {
@@ -191,18 +192,30 @@ export type Order = {
   customerKey: string;
 };
 
+/** 무통장입금으로 입금할 계좌 */
+export type DepositAccount = {
+  bankCode: string;
+  accountNumber: string;
+  dueDate: string;
+};
+
 export type Payment = {
   paymentId: number;
+  orderId?: string;
   orderName: string;
   amount: number;
   status: PaymentStatus;
+  /** 토스가 준 결제 수단 이름(카드, 가상계좌 등) */
+  method?: string;
   approvedAt: string | null;
+  virtualAccount?: DepositAccount | null;
 };
 
 export type PaymentConfirm = {
   paymentId: number;
-  status: "DONE";
+  status: "DONE" | "WAITING_FOR_DEPOSIT";
   creditsAdded: number;
+  virtualAccount?: DepositAccount | null;
 };
 
 export type PaymentCancel = {
