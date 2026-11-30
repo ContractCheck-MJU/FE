@@ -282,15 +282,16 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .wrap { width: min(1120px, 100% - 48px); margin: 0 auto; }
 .site-header-bar {
   position: sticky; top: 0; z-index: 10;
+  height: 56px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px);
 }
-.site-header { position: relative; display: flex; align-items: center; gap: 16px; height: 64px; }
+.site-header { position: relative; display: flex; align-items: center; gap: 16px; height: 100%; }
 .site-links { display: none; }
 .site-links a, .site-links button { color: var(--text-2); text-decoration: none; }
-.site-links.open { position: absolute; top: 72px; right: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(31, 27, 22, 0.08); }
+.site-links.open { position: absolute; top: 64px; right: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(31, 27, 22, 0.08); }
 @media (max-width: 859px) {
   .site-links.open a,
   .site-links.open button {
@@ -913,6 +914,7 @@ a.list-row:hover { background: var(--raised); }
 .grid-2, .grid-3, .split, .diff { display: grid; gap: 16px; }
 
 @media (min-width: 860px) {
+  .site-header-bar { height: 64px; }
   .site-links, .site-links.open { position: static; display: flex; flex-direction: row; gap: 24px; padding: 0; border: 0; background: none; box-shadow: none; }
   .site-header { gap: 32px; }
   .site-links .menu-only, .menu-btn { display: none; }
