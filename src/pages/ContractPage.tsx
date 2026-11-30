@@ -49,7 +49,10 @@ export function ContractPage() {
   const [confirming, setConfirming] = useState(false);
   const [sheetClauseId, setSheetClauseId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [lastActive, setLastActive] = useState<ContractStatus | null>(null);
+  const [lastActive, setLastActive] = useState<{ contractId: number; status: ContractStatus | null }>({
+    contractId,
+    status: null,
+  });
 
   const contract = useQuery({
     queryKey: ["contract", contractId],
@@ -64,6 +67,11 @@ export function ContractPage() {
     refetchInterval: (query) => (busy(query.state.data?.status) ? 600 : false),
   });
   const current = status.data?.status ?? contract.data?.status;
+  if (lastActive.contractId !== contractId) {
+    setLastActive({ contractId, status: current && current !== "FAILED" ? current : null });
+  } else if (current && current !== "FAILED" && lastActive.status !== current) {
+    setLastActive({ contractId, status: current });
+  }
   const clauses = useQuery({
     queryKey: ["clauses", contractId],
     queryFn: () => api.clauses(contractId),
@@ -72,7 +80,6 @@ export function ContractPage() {
 
   useEffect(() => {
     if (!current) return;
-    if (current !== "FAILED") setLastActive(current);
     void queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
     void queryClient.invalidateQueries({ queryKey: ["clauses", contractId] });
   }, [current, contractId, queryClient]);
@@ -109,7 +116,7 @@ export function ContractPage() {
   const stepStatus = analysisFailed ? "FAILED" : shown;
   const failedStep: ContractStatus = analysisFailed
     ? "ANALYZING"
-    : lastActive === "ANALYZING" || items.length > 0
+    : lastActive.status === "ANALYZING" || items.length > 0
       ? "ANALYZING"
       : detail?.maskedText?.trim()
         ? "SPLIT"
@@ -131,10 +138,20 @@ export function ContractPage() {
 
   return (
     <>
-      <Link className="text-btn back-link" to="/contracts">
-        <Icon name="back" />
-        내 계약서
-      </Link>
+      <div className="between">
+        <Link className="text-btn" to="/contracts">
+          <Icon name="back" />
+          내 계약서
+        </Link>
+        <div className="actions">
+          <button className="btn" type="button" disabled={openFile.isPending} onClick={() => openFile.mutate()}>
+            원본 보기
+          </button>
+          <button className="btn btn-quiet btn-danger" type="button" onClick={() => setConfirming(true)}>
+            삭제
+          </button>
+        </div>
+      </div>
       <div className="page-head">
         <div>
           <h1>{detail?.title ?? "계약서"}</h1>
@@ -144,14 +161,6 @@ export function ContractPage() {
               : ""}
             {shown ? contractStatusLabel[shown] : "상태를 확인하고 있습니다."}
           </p>
-        </div>
-        <div className="actions">
-          <button className="btn" type="button" disabled={openFile.isPending} onClick={() => openFile.mutate()}>
-            원본 보기
-          </button>
-          <button className="btn btn-quiet btn-danger" type="button" onClick={() => setConfirming(true)}>
-            삭제
-          </button>
         </div>
       </div>
       <ErrorNote error={contract.error ?? status.error ?? openFile.error ?? clauses.error} />

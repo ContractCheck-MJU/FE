@@ -319,8 +319,12 @@ function ContractRow({
     >
       <span>
         <span className="row-title">{contract.title}</span>
-        <span className="meta narrow-only">
-          {contractTypeLabel[contract.contractType]} · {formatDate(contract.createdAt)} · {mark}
+        <span className="meta narrow-only contract-meta">
+          <span>
+            {contractTypeLabel[contract.contractType]} · {formatDate(contract.createdAt)}
+          </span>
+          <span aria-hidden="true">·</span>
+          {mark}
         </span>
       </span>
       <span className="wide-only">{contractTypeLabel[contract.contractType]}</span>
