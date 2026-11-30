@@ -12,7 +12,7 @@ type Props = {
   onPlayed: () => void;
 };
 
-/** 계약서 본문의 조항 한 개. 문구를 바꾼 조항은 보기 방식에 따라 원본, 비교, 교체본으로 보여 준다. */
+/** 계약서 본문의 조항 한 개. 문구를 바꾼 조항의 수정본은 기존 문구 아래에 새 문구를 함께 보여 준다. */
 export function ClauseText({ text, markClass, replacement, view, playing, onPlayed }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -41,18 +41,12 @@ export function ClauseText({ text, markClass, replacement, view, playing, onPlay
 
   return (
     <div ref={ref}>
-      {view === "compare" ? (
-        <p className="body">
-          <span className="sr-only">기존 문구: </span>
-          <del className="clause-old">
-            <span className={markClass}>
-              <span className="clause-strike" data-strike="">
-                {text}
-              </span>
-            </span>
-          </del>
-        </p>
-      ) : null}
+      <p className="body">
+        <span className="sr-only">기존 문구: </span>
+        <del className="clause-old" data-old="">
+          <span className={markClass}>{text}</span>
+        </del>
+      </p>
       <div className="clause-new" data-new="">
         <p className="clause-new-label">교체 문구</p>
         <p className="body">

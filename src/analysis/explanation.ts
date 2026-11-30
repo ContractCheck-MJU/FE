@@ -1,8 +1,15 @@
 import { api, ApiError } from "../api/index.ts";
-import type { Explanation } from "../api/types.ts";
+import type { AnalysisClause, Explanation } from "../api/types.ts";
 import { forgetExplanationId, recallExplanationId, rememberExplanationId } from "./store.ts";
 
 export const clauseExplanationKey = (clauseId: number) => ["clause-explanation", clauseId] as const;
+
+/** 주의·위험 조항의 설명 조회. 없으면 만들고, 한 번 불러온 설명은 다시 만들지 않는다. */
+export const riskExplanationQuery = (clause: AnalysisClause) => ({
+  queryKey: clauseExplanationKey(clause.clauseId),
+  queryFn: () => loadClauseExplanation(clause.clauseId, true, clause.explanationId ?? null),
+  staleTime: Infinity,
+});
 
 /**
  * 다시 불러올 설명 ID. 서버가 알려 준 것과 이 브라우저가 방금 만든 것 중 최근 것이다(ID는 만든 순서로 커진다).

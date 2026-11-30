@@ -17,7 +17,6 @@ type Props = {
   /** 계약서 본문에 바꿔 넣은 문구 */
   replaced?: string;
   onReplace: (text: string) => void;
-  onRestore: () => void;
 };
 
 const senderLabel: Record<RiskLevel, string> = {
@@ -26,7 +25,7 @@ const senderLabel: Record<RiskLevel, string> = {
   SAFE: "조항 분석 결과",
 };
 
-export function ClauseDetailCard({ clause, result, inSheet = false, replaced, onReplace, onRestore }: Props) {
+export function ClauseDetailCard({ clause, result, inSheet = false, replaced, onReplace }: Props) {
   const queryClient = useQueryClient();
   const autoLoad = result.riskLevel !== "SAFE";
   const [hasSaved] = useState<boolean>(() => savedExplanationId(clause.clauseId, result.explanationId ?? null) !== null);
@@ -115,8 +114,8 @@ export function ClauseDetailCard({ clause, result, inSheet = false, replaced, on
           <div className="bubble suggestion-bubble">
             <p className="eyebrow">수정 제안</p>
             <p className="suggestion-text">{suggestion}</p>
-            <div className="suggestion-actions">
-              {replaced !== nextText ? (
+            {replaced !== nextText ? (
+              <div className="suggestion-actions">
                 <button
                   className="btn btn-primary"
                   type="button"
@@ -125,13 +124,8 @@ export function ClauseDetailCard({ clause, result, inSheet = false, replaced, on
                 >
                   {replaced === undefined ? "문구 교체" : "새 문구로 교체"}
                 </button>
-              ) : null}
-              {replaced !== undefined ? (
-                <button className="btn" type="button" onClick={onRestore}>
-                  원래대로
-                </button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
