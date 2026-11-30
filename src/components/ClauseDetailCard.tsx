@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
-import { recallExplanationId, rememberExplanationId } from "../analysis/store.ts";
+import { clauseExplanationKey, loadClauseExplanation, savedExplanationId } from "../analysis/explanation.ts";
+import { rememberExplanationId } from "../analysis/store.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { AnalysisClause, Clause, RiskLevel } from "../api/types.ts";
 import { CitationList } from "./CitationList.tsx";
@@ -24,12 +24,12 @@ const senderLabel: Record<RiskLevel, string> = {
 export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
   const queryClient = useQueryClient();
   const autoLoad = result.riskLevel !== "SAFE";
-  const [hasSaved] = useState<boolean>(() => recallExplanationId(clause.clauseId) !== null);
+  const [hasSaved] = useState<boolean>(() => savedExplanationId(clause.clauseId, result.explanationId ?? null) !== null);
   const [expanded, setExpanded] = useState<boolean>(() => inSheet || autoLoad || hasSaved);
 
   const loaded = useQuery({
     queryKey: clauseExplanationKey(clause.clauseId),
-    queryFn: () => loadClauseExplanation(clause.clauseId, autoLoad),
+    queryFn: () => loadClauseExplanation(clause.clauseId, autoLoad, result.explanationId ?? null),
     enabled: autoLoad || hasSaved,
     staleTime: Infinity,
     gcTime: Infinity,
@@ -45,6 +45,7 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
 
   const explanation = loaded.data ?? null;
   const loadingInitial = loaded.isLoading && !explanation;
+  const generating = explain.isPending || (loadingInitial && !hasSaved);
   const activeError = explain.error ?? loaded.error;
   const usedUp = activeError instanceof ApiError && activeError.code === "REGENERATE_LIMIT";
 
@@ -63,7 +64,7 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
       className={inSheet ? "chat clause-chat clause-chat-sheet" : "chat clause-chat"}
       aria-label={`${clause.title || `조항 ${clause.no}`} 세부 분석`}
     >
-      <span className={`avatar avatar-${result.riskLevel}`} aria-hidden="true">
+      <span className={`avatar avatar-${result.riskLevel}${generating ? " is-busy" : ""}`} aria-hidden="true">
         <Icon name="marker" />
       </span>
       <div className="thread">
@@ -92,7 +93,7 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
 
         {loadingInitial ? (
           <p className="bubble muted" role="status">
-            {autoLoad ? "쉬운말 설명과 수정 제안을 불러오는 중…" : "저장된 설명을 불러오는 중…"}
+            {hasSaved ? "저장된 설명을 불러오는 중…" : "쉬운말 설명과 수정 제안을 만드는 중…"}
           </p>
         ) : null}
 

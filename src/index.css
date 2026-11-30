@@ -372,6 +372,14 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .citation[open] summary::after { content: "−"; }
 .citation-title { flex: 1; min-width: 0; font-weight: 500; }
 .citation-ref { flex: none; white-space: nowrap; }
+.citation-source { position: relative; display: inline-flex; margin-left: 4px; padding: 2px; border-radius: 4px; color: var(--text-3); vertical-align: text-bottom; }
+.citation-source .icon { width: 15px; height: 15px; }
+.citation-source:hover, .citation-source:focus-visible { background: var(--raised); color: var(--text); }
+.citation-source::after { content: "원문 보기"; position: absolute; bottom: calc(100% + 4px); left: 50%; z-index: 1; padding: 2px 8px; border-radius: 6px; background: var(--text); color: #fff; font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; transform: translateX(-50%); opacity: 0; pointer-events: none; }
+.citation-source:hover::after, .citation-source:focus-visible::after { opacity: 1; }
+/* 설명을 만드는 동안 프로필 테두리를 얇게 돌린다 */
+.avatar.is-busy { position: relative; }
+.avatar.is-busy::after { content: ""; position: absolute; inset: -4px; border: 1.5px solid var(--line); border-top-color: var(--text); border-radius: 50%; animation: spin 900ms linear infinite; }
 .citation-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .citation-text { max-height: 320px; overflow: auto; white-space: pre-wrap; line-height: 22px; }
 .clause-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

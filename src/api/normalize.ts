@@ -148,6 +148,7 @@ export function normalizeAnalysis(value: unknown): Analysis {
         lowConfidence: Boolean(clause.lowConfidence),
         evidence: text(clause.evidence),
         similarCases: cases.map(normalizeCase),
+        explanationId: clause.explanationId == null ? null : Number(clause.explanationId),
       } satisfies AnalysisClause;
     }),
   };

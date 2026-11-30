@@ -1,6 +1,7 @@
 import type { Citation } from "../api/types.ts";
 import { formatPercent } from "../format.ts";
 import { citationLabel } from "../labels.ts";
+import { Icon } from "./Icons.tsx";
 
 /** 설명의 근거. 제목을 누르면 법령 조문이나 판례 본문이 펼쳐진다. */
 export function CitationList({ citations }: { citations: Citation[] }) {
@@ -11,7 +12,15 @@ export function CitationList({ citations }: { citations: Citation[] }) {
         <details key={`${citation.type}-${citation.title}-${index}`} className="citation">
           <summary>
             <span className="pill">{citationLabel[citation.type]}</span>
-            <span className="citation-title">{citation.title}</span>
+            <span className="citation-title">
+              {citation.title}
+              {citation.url ? (
+                // 링크를 누르면 원문만 열리고 본문은 펼쳐지지 않는다.
+                <a className="citation-source" href={citation.url} target="_blank" rel="noreferrer" aria-label="원문 보기">
+                  <Icon name="link" />
+                </a>
+              ) : null}
+            </span>
             {/* 법령 제목에는 조문 번호가 이미 들어 있다 */}
             {citation.ref && !citation.title.includes(citation.ref) ? (
               <span className="meta citation-ref">{citation.ref}</span>

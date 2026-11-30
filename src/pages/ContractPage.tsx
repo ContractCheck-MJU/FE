@@ -147,7 +147,7 @@ export function ContractPage() {
       if (clause.riskLevel === "SAFE") continue;
       void queryClient.prefetchQuery({
         queryKey: clauseExplanationKey(clause.clauseId),
-        queryFn: () => loadClauseExplanation(clause.clauseId, true),
+        queryFn: () => loadClauseExplanation(clause.clauseId, true, clause.explanationId ?? null),
         staleTime: Infinity,
       });
     }
