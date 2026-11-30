@@ -13,8 +13,7 @@ import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { api } from "../api/index.ts";
 import type { ContractSummary, Milestone } from "../api/types.ts";
 import { ContractStatusMark } from "../components/ContractStatusMark.tsx";
-import { Dialog } from "../components/Dialog.tsx";
-import { Empty, ErrorNote, Field } from "../components/Feedback.tsx";
+import { Empty, ErrorNote } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { Pagination } from "../components/Pagination.tsx";
 import { pageError } from "../errors.ts";
@@ -26,6 +25,13 @@ const CONTRACT_PAGE_SIZE = 10;
 const LONG_PRESS_MS = 500;
 const MOVE_CANCEL_PX = 10;
 
+type ContractMenuState = {
+  contract: ContractSummary;
+  x: number;
+  y: number;
+  editing: boolean;
+};
+
 /** 아직 끝내지 않은 일정 가운데 오늘 이후 가장 가까운 것 */
 function nextMilestone(list: Milestone[]) {
   return list
@@ -36,7 +42,7 @@ function nextMilestone(list: Milestone[]) {
 export function ContractListPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
-  const [renaming, setRenaming] = useState<ContractSummary | null>(null);
+  const [menu, setMenu] = useState<ContractMenuState | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const contracts = useQuery({
     queryKey: ["contracts", page, CONTRACT_PAGE_SIZE],
@@ -51,7 +57,7 @@ export function ContractListPage() {
   const rename = useMutation({
     mutationFn: ({ contractId, title }: { contractId: number; title: string }) => api.updateContract(contractId, title),
     onSuccess: async (_data, variables) => {
-      setRenaming(null);
+      setMenu(null);
       await queryClient.invalidateQueries({ queryKey: ["contracts"] });
       await queryClient.invalidateQueries({ queryKey: ["contract", variables.contractId] });
     },
@@ -62,23 +68,47 @@ export function ContractListPage() {
   const pageSize = contracts.data?.size ?? CONTRACT_PAGE_SIZE;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  function openRename(contract: ContractSummary) {
+  useEffect(() => {
+    if (!menu) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenu(null);
+        rename.reset();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menu, rename]);
+
+  function openMenu(contract: ContractSummary, x: number, y: number) {
     rename.reset();
-    setRenaming(contract);
     setDraftTitle(contract.title);
+    setMenu({ contract, x, y, editing: false });
   }
 
-  function closeRename() {
-    setRenaming(null);
+  function closeMenu() {
+    setMenu(null);
     rename.reset();
   }
 
   function onRenameSubmit(event: FormEvent) {
     event.preventDefault();
     const trimmed = draftTitle.trim();
-    if (!renaming || !trimmed || trimmed === renaming.title) return;
-    rename.mutate({ contractId: renaming.contractId, title: trimmed });
+    if (!menu || !trimmed || trimmed === menu.contract.title) return;
+    rename.mutate({ contractId: menu.contract.contractId, title: trimmed });
   }
+
+  const menuStyle = (() => {
+    if (!menu) return undefined;
+    const width = menu.editing ? Math.min(296, window.innerWidth - 24) : 176;
+    const height = menu.editing ? 148 : 88;
+    const left = Math.max(12, Math.min(menu.x, window.innerWidth - width - 12));
+    const top =
+      menu.y + height > window.innerHeight - 16
+        ? Math.max(12, menu.y - height)
+        : Math.max(12, menu.y);
+    return { left, top, width };
+  })();
 
   return (
     <>
@@ -123,46 +153,83 @@ export function ContractListPage() {
             <span>상태</span>
           </div>
           {list.map((contract) => (
-            <ContractRow key={contract.contractId} contract={contract} onLongPress={openRename} />
+            <ContractRow
+              key={contract.contractId}
+              contract={contract}
+              active={menu?.contract.contractId === contract.contractId}
+              onLongPress={openMenu}
+            />
           ))}
         </div>
       ) : null}
       <Pagination page={page} totalPages={totalPages} onChange={setPage} />
-      <Dialog open={renaming !== null} title="계약서 이름 변경" onClose={closeRename}>
-        <form className="stack" onSubmit={onRenameSubmit}>
-          <Field label="계약서 이름">
-            <input
-              value={draftTitle}
-              onChange={(event) => setDraftTitle(event.target.value)}
-              maxLength={100}
-              autoFocus
-            />
-          </Field>
-          <ErrorNote error={rename.error} />
-          <div className="dialog-actions">
-            <button className="btn" type="button" onClick={closeRename}>
-              취소
-            </button>
-            <button
-              className="btn btn-primary"
-              type="submit"
-              disabled={!draftTitle.trim() || draftTitle.trim() === renaming?.title || rename.isPending}
-            >
-              저장
-            </button>
+      {menu ? (
+        <div className="context-backdrop" onClick={closeMenu}>
+          <div
+            className="context-menu"
+            style={menuStyle}
+            role={menu.editing ? "group" : "menu"}
+            aria-label={`${menu.contract.title} 메뉴`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="context-menu-title">{menu.contract.title}</p>
+            {menu.editing ? (
+              <form className="context-rename-form" onSubmit={onRenameSubmit}>
+                <label className="sr-only" htmlFor="contract-rename-input">
+                  계약서 이름
+                </label>
+                <input
+                  id="contract-rename-input"
+                  className="inline-input"
+                  value={draftTitle}
+                  maxLength={100}
+                  autoFocus
+                  onChange={(event) => setDraftTitle(event.target.value)}
+                />
+                <ErrorNote error={rename.error} />
+                <div className="context-rename-actions">
+                  <button className="btn btn-quiet" type="button" onClick={closeMenu}>
+                    취소
+                  </button>
+                  <button
+                    className="btn btn-primary"
+                    type="submit"
+                    disabled={!draftTitle.trim() || draftTitle.trim() === menu.contract.title || rename.isPending}
+                  >
+                    {rename.isPending ? "저장 중…" : "저장"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                type="button"
+                className="context-menu-item"
+                role="menuitem"
+                autoFocus
+                onClick={() => {
+                  setDraftTitle(menu.contract.title);
+                  setMenu((prev) => (prev ? { ...prev, editing: true } : null));
+                }}
+              >
+                <Icon name="marker" />
+                이름 변경
+              </button>
+            )}
           </div>
-        </form>
-      </Dialog>
+        </div>
+      ) : null}
     </>
   );
 }
 
 function ContractRow({
   contract,
+  active,
   onLongPress,
 }: {
   contract: ContractSummary;
-  onLongPress: (contract: ContractSummary) => void;
+  active: boolean;
+  onLongPress: (contract: ContractSummary, x: number, y: number) => void;
 }) {
   // 이 브라우저에서 접수한 분석이 있으면 끝날 때까지 상태를 다시 묻는다.
   const analysis = useAnalysis(contract.contractId);
@@ -192,14 +259,16 @@ function ContractRow({
     if (event.pointerType === "mouse" && event.button !== 0) return;
     cancelPress();
     longPressedRef.current = false;
-    startRef.current = { x: event.clientX, y: event.clientY, isTouch: event.pointerType !== "mouse" };
+    const x = event.clientX;
+    const y = event.clientY;
+    startRef.current = { x, y, isTouch: event.pointerType !== "mouse" };
     setPressing(true);
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
       longPressedRef.current = true;
       setPressing(false);
       navigator.vibrate?.(15);
-      onLongPress(contract);
+      onLongPress(contract, x, y + 8);
     }, LONG_PRESS_MS);
   }
 
@@ -227,7 +296,8 @@ function ContractRow({
   function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
     if (event.key === "F2") {
       event.preventDefault();
-      onLongPress(contract);
+      const rect = event.currentTarget.getBoundingClientRect();
+      onLongPress(contract, rect.left + 16, rect.bottom + 4);
       return;
     }
     longPressedRef.current = false;
@@ -235,9 +305,9 @@ function ContractRow({
 
   return (
     <Link
-      className={pressing ? "list-row contract-row pressing" : "list-row contract-row"}
+      className={pressing || active ? "list-row contract-row pressing" : "list-row contract-row"}
       to={`/contracts/${contract.contractId}`}
-      title="길게 눌러 이름 변경"
+      title="길게 눌러 메뉴 열기"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={cancelPress}
