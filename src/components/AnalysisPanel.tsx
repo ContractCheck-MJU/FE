@@ -99,30 +99,50 @@ function Analyzing({ startedAt, clauseCount }: { startedAt: number | null; claus
 }
 
 function Result({ data }: { data: Analysis }) {
-  const count = (level: "HIGH" | "CAUTION" | "SAFE") =>
-    data.clauses.filter((clause) => clause.riskLevel === level).length;
+  const counts = {
+    HIGH: data.clauses.filter((clause) => clause.riskLevel === "HIGH").length,
+    CAUTION: data.clauses.filter((clause) => clause.riskLevel === "CAUTION").length,
+    SAFE: data.clauses.filter((clause) => clause.riskLevel === "SAFE").length,
+  };
 
   const score = data.overallScore === null ? null : Math.round(data.overallScore);
-  // 링의 색은 계약서에서 가장 높은 위험 등급을 따른다.
-  const worst = count("HIGH") > 0 ? "HIGH" : count("CAUTION") > 0 ? "CAUTION" : "SAFE";
+  // 점수와 위험 조항 수를 함께 반영해 직관적인 종합 등급을 정한다.
+  const verdict =
+    counts.HIGH === 0 && counts.CAUTION === 0
+      ? "SAFE"
+      : score !== null && score < 70
+        ? "HIGH"
+        : counts.HIGH > 0 && score === null
+          ? "HIGH"
+          : "CAUTION";
 
   return (
     <>
-      <h2 role="status">분석 완료</h2>
+      <div className="between">
+        <h2 role="status">분석 완료</h2>
+        <span className={`risk-tag risk-tag-${verdict}`}>{riskLabel[verdict]}</span>
+      </div>
       {score === null ? null : (
         <figure className="total-score">
-          <ScoreRing value={score} level={worst} label={`종합 점수 100점 중 ${score}점`} />
-          <figcaption className="meta">종합 점수 · 100점 만점</figcaption>
+          <ScoreRing value={score} level={verdict} label={`안전 점수 100점 중 ${score}점`} />
+          <figcaption className="score-caption">
+            <strong>안전 점수 {score}점</strong>
+            <span className="meta"> / 100</span>
+          </figcaption>
         </figure>
       )}
-      <p className="row">
+      <ul className="risk-counts" aria-label="조항별 판정 요약">
         {(["HIGH", "CAUTION", "SAFE"] as const).map((level) => (
-          <span key={level} className={`badge badge-${level}`}>
-            {riskLabel[level]} {count(level)}
-          </span>
+          <li
+            key={level}
+            className={counts[level] > 0 ? `risk-count risk-count-${level}` : "risk-count is-zero"}
+          >
+            <span className={`risk-count-label badge-${level}`}>{riskLabel[level]}</span>
+            <strong>{counts[level]}</strong>
+          </li>
         ))}
-      </p>
-      <p className="meta">점수가 높을수록 위험·주의 조항이 적습니다. 모델이 판정한 참고용 결과입니다.</p>
+      </ul>
+      <p className="meta analysis-note">점수가 높을수록 안전한 계약서입니다. 모델이 판정한 참고용 결과입니다.</p>
     </>
   );
 }
