@@ -352,6 +352,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .clause-refresh { width: 28px; height: 28px; }
 .clause-refresh .icon { width: 15px; height: 15px; }
 .clause-refresh.is-spinning .icon { animation: spin 900ms linear infinite; }
+.pill-special { background: #fff4d6; color: #7a4f00; }
+.toc-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar-SAFE { background: var(--raised); color: var(--text-2); }
 .clause-explain-text { white-space: pre-wrap; line-height: 24px; }
 .suggestion-bubble { align-self: stretch; display: flex; flex-direction: column; gap: 4px; background: #fffbe6; border: 1px solid rgba(201, 133, 0, 0.2); }
