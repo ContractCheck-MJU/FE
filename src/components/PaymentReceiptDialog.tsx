@@ -87,7 +87,7 @@ export function PaymentReceiptDialog({ payment, onClose, onCancelRequest }: Paym
             <div>
               <p className="receipt-brand">자취방 계약서</p>
               <h1 id={titleId} className="receipt-heading">
-                결제 영수증
+                결제 상세
               </h1>
             </div>
             <button className="icon-btn" type="button" aria-label="닫기" onClick={onClose}>

@@ -35,14 +35,14 @@ function sectionOf(pathname: string): Section | null {
 
 export function Layout() {
   const { user, loading, error } = useAuth();
-  const { pathname, hash, key } = useLocation();
+  const { pathname, hash } = useLocation();
   const isPublic = pathname === "/" || pathname === "/login" || pathname === "/terms" || pathname === "/privacy";
 
   useLayoutEffect(() => {
     if (!hash) {
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }
-  }, [pathname, hash, key]);
+  }, [pathname, hash]);
 
   // 서버에 닿지 못한 것은 로그아웃이 아니다. 로그인 화면으로 보내지 않고 오류 화면에서 다시 시도하게 한다.
   if (!isPublic && !user && error) {

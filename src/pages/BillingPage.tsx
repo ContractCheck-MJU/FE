@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/index.ts";
 import type { LedgerType, Payment, PaymentMethod, PaymentStatus } from "../api/types.ts";
@@ -22,6 +22,7 @@ const paymentMethods: { value: PaymentMethod; label: string }[] = [
 export function BillingPage() {
   const [params, setParams] = useSearchParams();
   const showLedger = params.get("tab") === "use";
+  const historyTabsRef = useRef<HTMLDivElement>(null);
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits(), throwOnError: pageError });
   const products = useQuery({ queryKey: ["products"], queryFn: () => api.products(), throwOnError: pageError });
   const [method, setMethod] = useState<PaymentMethod>("CARD");
@@ -32,6 +33,13 @@ export function BillingPage() {
       await requestTossPayment(created, method);
     },
   });
+
+  function selectHistoryTab(next: "pay" | "use") {
+    setParams(next === "use" ? { tab: "use" } : {}, { replace: true });
+    requestAnimationFrame(() => {
+      historyTabsRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  }
 
   return (
     <div className="narrow">
@@ -77,11 +85,11 @@ export function BillingPage() {
           </li>
         ))}
       </ul>
-      <div className="segmented" role="group" aria-label="내역 종류">
-        <button type="button" aria-pressed={!showLedger} onClick={() => setParams({}, { replace: true })}>
+      <div ref={historyTabsRef} className="segmented history-tabs" role="group" aria-label="내역 종류">
+        <button type="button" aria-pressed={!showLedger} onClick={() => selectHistoryTab("pay")}>
           결제 내역
         </button>
-        <button type="button" aria-pressed={showLedger} onClick={() => setParams({ tab: "use" }, { replace: true })}>
+        <button type="button" aria-pressed={showLedger} onClick={() => selectHistoryTab("use")}>
           사용 내역
         </button>
       </div>
@@ -184,7 +192,7 @@ function Payments() {
                   type="button"
                   className="payment-trigger"
                   onClick={() => setReceipt(payment)}
-                  aria-label={`${payment.orderName} 결제 영수증 보기`}
+                  aria-label={`${payment.orderName} 결제 상세 확인`}
                 >
                   <span className="payment-info">
                     <span className="row-title">{payment.orderName}</span>
@@ -194,7 +202,7 @@ function Payments() {
                     </span>
                   </span>
                   <span className="payment-cue" aria-hidden="true">
-                    영수증
+                    상세 확인
                     <Icon name="right" />
                   </span>
                 </button>
