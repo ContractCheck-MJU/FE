@@ -3,8 +3,91 @@
  * 어느 분석을 보여 줄지는 계약 조회의 analysisId가 정한다.
  */
 export type AnalysisRecord = { analysisId: number; startedAt: number };
+export type WatchingAnalysis = { contractId: number; analysisId: number; title?: string };
 
 const key = (contractId: number) => `analysis:${contractId}`;
+const WATCHING_KEY = "analysis:watching";
+const NOTIFIED_KEY = "analysis:notified";
+const watchListeners = new Set<() => void>();
+
+function emitWatchChange() {
+  for (const listener of watchListeners) listener();
+}
+
+export function subscribeWatchingAnalyses(listener: () => void) {
+  watchListeners.add(listener);
+  return () => {
+    watchListeners.delete(listener);
+  };
+}
+
+export function listWatchingAnalyses(): WatchingAnalysis[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WATCHING_KEY) ?? "[]") as unknown;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(
+      (item): item is WatchingAnalysis =>
+        Boolean(item) &&
+        typeof (item as WatchingAnalysis).contractId === "number" &&
+        typeof (item as WatchingAnalysis).analysisId === "number",
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function markAnalysisWatching(item: WatchingAnalysis) {
+  const current = listWatchingAnalyses();
+  const next = current.filter((entry) => entry.contractId !== item.contractId);
+  const existing = current.find((entry) => entry.contractId === item.contractId);
+  if (existing && existing.analysisId === item.analysisId && (!item.title || existing.title === item.title)) {
+    return;
+  }
+  next.push({
+    contractId: item.contractId,
+    analysisId: item.analysisId,
+    title: item.title ?? existing?.title,
+  });
+  try {
+    localStorage.setItem(WATCHING_KEY, JSON.stringify(next));
+  } catch {
+    // 저장소를 쓸 수 없어도 무시한다.
+  }
+  emitWatchChange();
+}
+
+export function clearAnalysisWatching(contractId: number) {
+  const current = listWatchingAnalyses();
+  const next = current.filter((entry) => entry.contractId !== contractId);
+  if (next.length === current.length) return;
+  try {
+    localStorage.setItem(WATCHING_KEY, JSON.stringify(next));
+  } catch {
+    // 저장소를 쓸 수 없어도 무시한다.
+  }
+  emitWatchChange();
+}
+
+export function hasNotifiedAnalysis(analysisId: number): boolean {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(NOTIFIED_KEY) ?? "[]") as unknown;
+    return Array.isArray(raw) && raw.includes(analysisId);
+  } catch {
+    return false;
+  }
+}
+
+export function markAnalysisNotified(analysisId: number) {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(NOTIFIED_KEY) ?? "[]") as unknown;
+    const list = Array.isArray(raw) ? raw.filter((value): value is number => typeof value === "number") : [];
+    if (list.includes(analysisId)) return;
+    list.push(analysisId);
+    sessionStorage.setItem(NOTIFIED_KEY, JSON.stringify(list.slice(-50)));
+  } catch {
+    // 저장소를 쓸 수 없어도 무시한다.
+  }
+}
 
 export function recallAnalysis(contractId: number): AnalysisRecord | null {
   try {
@@ -26,6 +109,7 @@ export function rememberAnalysis(contractId: number, record: AnalysisRecord) {
 }
 
 export function forgetAnalysis(contractId: number) {
+  clearAnalysisWatching(contractId);
   try {
     localStorage.removeItem(key(contractId));
   } catch {

@@ -1,25 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { buildClauseLabels } from "../analysis/clauseLabel.ts";
 import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
+import { extractContractDates, registerContractMilestones } from "../analysis/extractDates.ts";
 import { forgetAnalysis } from "../analysis/store.ts";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { useReadingClause } from "../analysis/useReadingClause.ts";
 import { api, ApiError } from "../api/index.ts";
-import type { ContractStatus } from "../api/types.ts";
+import type { ContractStatus, MilestoneDates } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
 import { BottomSheet } from "../components/BottomSheet.tsx";
 import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
 import { ClausePopover } from "../components/ClausePopover.tsx";
 import { Dialog } from "../components/Dialog.tsx";
-import { ErrorNote } from "../components/Feedback.tsx";
+import { ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { ProcessSteps } from "../components/ProcessSteps.tsx";
 import { RiskBadge } from "../components/RiskBadge.tsx";
 import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
 import { contractStatusLabel, contractTypeLabel, riskLabel } from "../labels.ts";
+
+const milestoneFields: Array<{ key: keyof MilestoneDates; label: string }> = [
+  { key: "contractDate", label: "계약일" },
+  { key: "balanceDate", label: "잔금일" },
+  { key: "moveInDate", label: "입주일" },
+  { key: "endDate", label: "만기일" },
+];
 
 const MOBILE_QUERY = "(max-width: 859px)";
 
@@ -50,6 +58,18 @@ export function ContractPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const [confirming, setConfirming] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const cancelingTitleRef = useRef(false);
+  const [milestoneOpen, setMilestoneOpen] = useState(false);
+  const [milestoneForm, setMilestoneForm] = useState<MilestoneDates>({
+    contractDate: "",
+    balanceDate: "",
+    moveInDate: "",
+    endDate: "",
+  });
+  const [milestonesSaved, setMilestonesSaved] = useState(false);
   const [sheetClauseId, setSheetClauseId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeOverlay = useCallback(() => {
@@ -110,10 +130,87 @@ export function ContractPage() {
     mutationFn: () => api.fileUrl(contractId),
     onSuccess: (file) => window.open(file.url, "_blank", "noopener"),
   });
+  const rename = useMutation({
+    mutationFn: (title: string) => api.updateContract(contractId, title),
+    onSuccess: async (_updated, nextTitle) => {
+      queryClient.setQueryData(["contract", contractId], (prev: typeof detail) =>
+        prev ? { ...prev, title: nextTitle } : prev,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["contract", contractId] }),
+        queryClient.invalidateQueries({ queryKey: ["contracts"] }),
+      ]);
+      setEditingTitle(false);
+    },
+  });
+  const saveMilestones = useMutation({
+    mutationFn: () => registerContractMilestones(contractId, milestoneForm),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["milestones"] });
+      setMilestonesSaved(true);
+      setMilestoneOpen(false);
+    },
+  });
 
   const detail = contract.data;
+  const maskedText = detail?.maskedText;
   const items = useMemo(() => clauses.data?.items ?? [], [clauses.data?.items]);
   const clauseLabels = useMemo(() => buildClauseLabels(items), [items]);
+  const extractedDates = useMemo(
+    () => extractContractDates({ maskedText, clauses: items }),
+    [maskedText, items],
+  );
+
+  const openMilestoneDialog = useCallback(() => {
+    saveMilestones.reset();
+    setMilestoneForm({
+      contractDate: extractedDates.contractDate,
+      balanceDate: extractedDates.balanceDate,
+      moveInDate: extractedDates.moveInDate,
+      endDate: extractedDates.endDate,
+    });
+    setMilestoneOpen(true);
+  }, [extractedDates, saveMilestones]);
+
+  useEffect(() => {
+    if (!editingTitle) return;
+    titleInputRef.current?.focus();
+    titleInputRef.current?.select();
+  }, [editingTitle]);
+
+  const startTitleEdit = useCallback(() => {
+    if (!detail) return;
+    cancelingTitleRef.current = false;
+    rename.reset();
+    setTitleDraft(detail.title);
+    setEditingTitle(true);
+  }, [detail, rename]);
+
+  const cancelTitleEdit = useCallback(() => {
+    cancelingTitleRef.current = true;
+    rename.reset();
+    setEditingTitle(false);
+  }, [rename]);
+
+  const commitTitleEdit = useCallback(() => {
+    if (cancelingTitleRef.current || rename.isPending) return;
+    const nextTitle = titleDraft.trim();
+    if (!nextTitle || (detail && nextTitle === detail.title)) {
+      setEditingTitle(false);
+      return;
+    }
+    rename.mutate(nextTitle);
+  }, [detail, rename, titleDraft]);
+
+  function onTitleSubmit(event: FormEvent) {
+    event.preventDefault();
+    commitTitleEdit();
+  }
+
+  function onMilestoneSubmit(event: FormEvent) {
+    event.preventDefault();
+    saveMilestones.mutate();
+  }
 
   const analysis = useAnalysis(contractId);
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
@@ -173,8 +270,44 @@ export function ContractPage() {
         </div>
       </div>
       <div className="page-head">
-        <div>
-          <h1>{detail?.title ?? "계약서"}</h1>
+        <div className="contract-head-main">
+          {editingTitle ? (
+            <form className="contract-title-form" onSubmit={onTitleSubmit}>
+              <input
+                ref={titleInputRef}
+                className="contract-title-input"
+                value={titleDraft}
+                maxLength={100}
+                enterKeyHint="done"
+                aria-label="계약서 제목"
+                placeholder="계약서 제목"
+                disabled={rename.isPending}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                onBlur={commitTitleEdit}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    cancelTitleEdit();
+                  }
+                }}
+              />
+            </form>
+          ) : (
+            <div className="contract-title-row">
+              <h1>{detail?.title ?? "계약서"}</h1>
+              {detail ? (
+                <button
+                  className="icon-btn contract-title-edit"
+                  type="button"
+                  aria-label="계약서 제목 수정"
+                  title="제목 수정"
+                  onClick={startTitleEdit}
+                >
+                  <Icon name="pencil" />
+                </button>
+              ) : null}
+            </div>
+          )}
           <p className="sub">
             {detail
               ? `${contractTypeLabel[detail.contractType]} · ${formatDate(detail.createdAt)} · 조항 ${items.length}개 · `
@@ -183,7 +316,7 @@ export function ContractPage() {
           </p>
         </div>
       </div>
-      <ErrorNote error={contract.error ?? status.error ?? openFile.error ?? clauses.error} />
+      <ErrorNote error={contract.error ?? status.error ?? openFile.error ?? clauses.error ?? rename.error} />
       {stepStatus ? <ProcessSteps status={stepStatus} failedStep={failedStep} /> : null}
       {busy(current) && !split && status.data ? (
         <div className="bar" role="progressbar" aria-label="처리율" aria-valuenow={status.data.progress}>
@@ -222,6 +355,9 @@ export function ContractPage() {
               starting={analysis.start.isPending}
               error={analysis.error}
               onStart={() => analysis.start.mutate()}
+              extractedDates={extractedDates}
+              milestonesSaved={milestonesSaved}
+              onRegisterMilestones={openMilestoneDialog}
             />
           ) : null}
           {items.length > 0 ? (
@@ -288,13 +424,32 @@ export function ContractPage() {
                         }
                         setSheetClauseId(clause.clauseId);
                         setSheetOpen(true);
+                        if (isMobile) {
+                          document
+                            .getElementById(clauseAnchor(clause.clauseId))
+                            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
                       }}
                     >
                       <Icon name="marker" />
                     </button>
                   ) : null}
                 </h2>
-                <p className="body">{clause.text}</p>
+                <p className="body">
+                  {result ? (
+                    <span
+                      className={
+                        isOpen
+                          ? `clause-body-mark clause-body-mark-${result.riskLevel} is-highlighted`
+                          : `clause-body-mark clause-body-mark-${result.riskLevel}`
+                      }
+                    >
+                      {clause.text}
+                    </span>
+                  ) : (
+                    clause.text
+                  )}
+                </p>
               </section>
             );
           })}
@@ -335,6 +490,54 @@ export function ContractPage() {
           </>
         );
       })()}
+
+      <Dialog open={milestoneOpen} title="계약 일정에 추가" onClose={() => setMilestoneOpen(false)}>
+        <form className="stack" onSubmit={onMilestoneSubmit}>
+          <p className="muted">
+            {extractedDates.hasAny
+              ? `계약서에서 날짜 ${extractedDates.foundCount}건을 찾았습니다. 확인 후 일정에 추가하세요.`
+              : "계약서에서 날짜를 자동으로 찾지 못했습니다. 원하는 날짜를 직접 입력해 추가하세요."}
+          </p>
+          {milestoneFields.map(({ key, label }) => (
+            <Field key={key} label={extractedDates[key] ? `${label} (자동 추출)` : label}>
+              <input
+                type="date"
+                value={milestoneForm[key]}
+                onChange={(event) => setMilestoneForm({ ...milestoneForm, [key]: event.target.value })}
+              />
+            </Field>
+          ))}
+          <p className="meta">
+            {milestoneForm.contractDate &&
+            milestoneForm.balanceDate &&
+            milestoneForm.moveInDate &&
+            milestoneForm.endDate
+              ? "네 날짜가 모두 입력되어 갱신 거절 통지 마감까지 함께 생성됩니다."
+              : "계약일 등 입력한 날짜만 먼저 일정에 추가할 수 있습니다."}
+          </p>
+          <ErrorNote error={saveMilestones.error} />
+          <div className="dialog-actions">
+            <button className="btn" type="button" onClick={() => setMilestoneOpen(false)}>
+              취소
+            </button>
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={
+                saveMilestones.isPending ||
+                !(
+                  milestoneForm.contractDate ||
+                  milestoneForm.balanceDate ||
+                  milestoneForm.moveInDate ||
+                  milestoneForm.endDate
+                )
+              }
+            >
+              {saveMilestones.isPending ? "추가 중…" : "일정에 추가"}
+            </button>
+          </div>
+        </form>
+      </Dialog>
 
       <Dialog open={confirming} title="이 계약서를 삭제할까요?" onClose={() => setConfirming(false)}>
         <p className="muted">원본 파일과 조항이 삭제됩니다. 삭제한 뒤에는 되돌릴 수 없습니다.</p>

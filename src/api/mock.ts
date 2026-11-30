@@ -314,7 +314,7 @@ function fresh(): DB {
         overallScore: overall(clauses1),
         createdAt: created,
         clauseCount: clauses1.length,
-        maskedText: clauses1.map((clause) => clause.text.replaceAll("임차인", "[이름]")).join("\n"),
+        maskedText: `${clauses1.map((clause) => clause.text.replaceAll("임차인", "[이름]")).join("\n")}\n계약 체결일: 2026년 2월 15일\n잔금 지급일: 2026년 2월 28일`,
         errorMessage: null,
       },
       {
@@ -519,7 +519,7 @@ function reveal(contract: ContractDetail) {
 function refreshScore(contract: ContractDetail) {
   const clauses = db.clauses[contract.contractId] ?? [];
   contract.clauseCount = clauses.length;
-  contract.maskedText = clauses.map((clause) => clause.text).join("\n");
+  contract.maskedText = `${clauses.map((clause) => clause.text).join("\n")}\n계약 체결일: 2026년 2월 15일\n잔금 지급일: 2026년 2월 28일`;
   if (contract.status === "ANALYZED") {
     contract.overallScore = overall(clauses);
     const analysisId = db.analysisByContract[contract.contractId];
@@ -563,6 +563,14 @@ function scheduleAnalysis(contractId: number) {
     db.progress[contractId] = 100;
     db.analyses[analysisId] = analysisFrom(contractId, analysisId, clauses, "DONE");
     refreshScore(contract);
+    db.seq += 1;
+    db.notifications.unshift({
+      notificationId: db.seq,
+      type: "ANALYSIS_DONE",
+      title: `${contract.title} 분석이 완료되었습니다.`,
+      sentAt: now(),
+      readAt: null,
+    });
     save();
   }, 1200);
 }

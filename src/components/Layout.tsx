@@ -1,10 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError } from "../api/index.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
 import { useLogout } from "../auth/useLogout.ts";
 import { errorKindOf } from "../errors.ts";
+import {
+  enableBrowserNotifications,
+  getBrowserNotificationPermission,
+  hasPromptedBrowserNotification,
+  markBrowserNotificationPrompted,
+} from "../notifications/browser.ts";
+import { useAnalysisNotifications } from "../notifications/useAnalysisNotifications.ts";
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
@@ -156,6 +163,22 @@ function AppShell() {
   const { pathname } = useLocation();
   const current = sectionOf(pathname);
   const logout = useLogout();
+  const { toast, dismissToast } = useAnalysisNotifications();
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+
+  // 처음 앱에 들어왔을 때 브라우저 알림 허용을 한 번 요청한다.
+  // 사용자 클릭 없이 요청이 차단되는 브라우저(Safari·Firefox 등)에서는 허용 배너를 띄운다.
+  useEffect(() => {
+    if (getBrowserNotificationPermission() !== "default" || hasPromptedBrowserNotification()) return;
+    markBrowserNotificationPrompted();
+    const started = Date.now();
+    void enableBrowserNotifications().then((result) => {
+      if (result.permission === "default" && Date.now() - started < 150) {
+        setShowNotifPrompt(true);
+      }
+    });
+  }, []);
+
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
   const contracts = useQuery({ queryKey: ["contracts"], queryFn: () => api.listContracts() });
   const notifications = useQuery({ queryKey: ["notifications"], queryFn: () => api.notifications() });
@@ -242,6 +265,52 @@ function AppShell() {
           ))}
         </nav>
       </div>
+      {toast ? (
+        <aside className="toast-banner" role="status" aria-live="polite">
+          <div className="toast-body">
+            <strong>{toast.status === "DONE" ? "계약서 분석 완료" : "계약서 분석 실패"}</strong>
+            <p className="muted">
+              {toast.status === "DONE"
+                ? toast.highCount > 0 || toast.cautionCount > 0
+                  ? `${toast.title} · 위험 ${toast.highCount}건, 주의 ${toast.cautionCount}건`
+                  : `${toast.title} 분석이 끝났습니다.`
+                : `${toast.title} 분석에 실패했습니다.`}
+            </p>
+          </div>
+          <div className="toast-actions">
+            {pathname !== `/contracts/${toast.contractId}` ? (
+              <Link className="btn btn-primary" to={`/contracts/${toast.contractId}`} onClick={dismissToast}>
+                결과 보기
+              </Link>
+            ) : null}
+            <button className="icon-btn" type="button" aria-label="알림 닫기" onClick={dismissToast}>
+              <Icon name="close" />
+            </button>
+          </div>
+        </aside>
+      ) : showNotifPrompt ? (
+        <aside className="toast-banner" role="region" aria-label="브라우저 알림 허용 안내">
+          <div className="toast-body">
+            <strong>알림을 켜시겠어요?</strong>
+            <p className="muted">계약서 분석 완료와 주요 일정 알림을 바로 받아볼 수 있습니다.</p>
+          </div>
+          <div className="toast-actions">
+            <button
+              className="btn btn-primary"
+              type="button"
+              onClick={async () => {
+                setShowNotifPrompt(false);
+                await enableBrowserNotifications();
+              }}
+            >
+              허용
+            </button>
+            <button className="btn" type="button" onClick={() => setShowNotifPrompt(false)}>
+              나중에
+            </button>
+          </div>
+        </aside>
+      ) : null}
     </div>
   );
 }

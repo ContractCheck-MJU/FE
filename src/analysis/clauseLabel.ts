@@ -4,6 +4,9 @@ const ARTICLE_RE = /^제\s*\d+\s*조/;
 const SPECIAL_TITLE_RE = /특약/;
 const SPECIAL_TEXT_RE = /^(?:[\s[\](※*\-•·\d.)①②③④⑤⑥⑦⑧⑨⑩])*특약/;
 
+/** 서버가 특약 뒤에 따로 나누는 구간의 제목. 특약이 아니다. */
+const CLOSING_SECTIONS = new Set(["계좌번호", "맺음말", "서명란"]);
+
 export type ClauseLabel = {
   title: string;
   isSpecial: boolean;
@@ -30,9 +33,10 @@ export function buildClauseLabels(clauses: Clause[]): Map<number, ClauseLabel> {
     const rawTitle = clause.title.trim();
     const rawText = clause.text.trim();
     const isSpecial =
-      SPECIAL_TITLE_RE.test(rawTitle) ||
-      SPECIAL_TEXT_RE.test(rawText) ||
-      (lastArticleIndex >= 0 && index > lastArticleIndex && !ARTICLE_RE.test(rawTitle));
+      !CLOSING_SECTIONS.has(rawTitle) &&
+      (SPECIAL_TITLE_RE.test(rawTitle) ||
+        SPECIAL_TEXT_RE.test(rawText) ||
+        (lastArticleIndex >= 0 && index > lastArticleIndex && !ARTICLE_RE.test(rawTitle)));
 
     if (isSpecial) {
       specialCount += 1;
@@ -44,7 +48,8 @@ export function buildClauseLabels(clauses: Clause[]): Map<number, ClauseLabel> {
       map.set(clause.clauseId, { title, isSpecial: true });
     } else {
       map.set(clause.clauseId, {
-        title: rawTitle || `조항 ${clause.no}`,
+        // 첫 조 앞의 제목 없는 조항은 계약서 머리말이다.
+        title: rawTitle || (index === 0 && lastArticleIndex > 0 ? "머리말" : `조항 ${clause.no}`),
         isSpecial: false,
       });
     }

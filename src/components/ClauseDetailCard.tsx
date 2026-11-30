@@ -97,7 +97,12 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
           </p>
         ) : null}
 
-        {explanation ? <p className="bubble clause-explain-text">{explanation.text}</p> : null}
+        {explanation ? (
+          <div className="bubble explain-bubble">
+            <p className="eyebrow">쉬운 설명</p>
+            <p className="clause-explain-text">{explanation.text}</p>
+          </div>
+        ) : null}
 
         {result.riskLevel !== "SAFE" && explanation?.suggestion ? (
           <div className="bubble suggestion-bubble">

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/index.ts";
 import type { AnalysisStatus, ContractStatus } from "../api/types.ts";
-import { recallAnalysis, rememberAnalysis } from "./store.ts";
+import { markAnalysisWatching, recallAnalysis, rememberAnalysis } from "./store.ts";
 
 /** 분석 결과를 다시 묻는 간격(ms) */
 const POLL_MS = 1000;
@@ -54,6 +54,7 @@ export function useAnalysis(contractId: number, enabled = true) {
     mutationFn: () => api.startAnalysis(contractId),
     onSuccess: ({ analysisId: next }) => {
       rememberAnalysis(contractId, { analysisId: next, startedAt: Date.now() });
+      markAnalysisWatching({ contractId, analysisId: next, title: contract.data?.title });
       setAccepted({ contractId, analysisId: next });
       void queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
     },
@@ -62,6 +63,13 @@ export function useAnalysis(contractId: number, enabled = true) {
   });
 
   const status = analysisId ? (result.data?.status ?? "ANALYZING") : null;
+
+  // 진행 중인 분석을 보고 있다면, 다른 화면으로 이동해도 완료 알림을 받을 수 있게 감시 목록에 올린다.
+  useEffect(() => {
+    if (analysisId && status === "ANALYZING") {
+      markAnalysisWatching({ contractId, analysisId, title: contract.data?.title });
+    }
+  }, [analysisId, contract.data?.title, contractId, status]);
 
   return {
     /** 접수한 분석이 없으면 null */
