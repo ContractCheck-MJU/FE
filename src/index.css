@@ -253,7 +253,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .brand { font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .foot { padding: 24px; border-top: 1px solid var(--line); text-align: center; }
 .foot-notice { margin-top: 4px; }
-.foot-notice { margin-top: 4px; }
 .foot-links { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--text-3); }
 .foot-links a { text-decoration: none; }
 .foot-links a:hover { color: var(--text); text-decoration: underline; }
@@ -690,6 +689,8 @@ a.list-row:hover { background: var(--raised); }
 }
 .context-menu-item:hover { background: var(--raised); }
 .context-menu-item .icon { width: 16px; height: 16px; color: var(--text-2); }
+.context-menu-item-danger { color: var(--high); }
+.context-menu-item-danger .icon { color: currentColor; }
 .context-rename-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px 2px; }
 .context-rename-form .inline-input { min-height: 38px; padding: 6px 10px; }
 .context-rename-actions { display: flex; justify-content: flex-end; gap: 6px; }
@@ -855,8 +856,9 @@ a.list-row:hover { background: var(--raised); }
 .event-swipe.late .when { color: var(--high); }
 .event-swipe.done .when, .event-swipe.done h3 { color: var(--text-3); }
 .event-swipe.done h3 { text-decoration: line-through; }
+.event-swipe.is-menu-open .event-content { background: var(--raised); }
 .tools { display: flex; align-items: center; gap: 4px; }
-/* 기본 화면(모바일 포함)에서는 휴지통 버튼을 숨기고, 키보드 포커스나 데스크톱 hover에서만 대안 컨트롤로 노출한다 */
+/* 휴지통 버튼은 화면에 띄우지 않고 키보드 포커스 시에만 대안 컨트롤로 노출한다(PC는 우클릭 메뉴, 모바일은 스와이프 삭제) */
 .event-delete-alt {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); border: 0;
@@ -864,13 +866,6 @@ a.list-row:hover { background: var(--raised); }
 .event-delete-alt:focus-visible {
   position: static; width: 32px; height: 32px; margin: 0;
   overflow: visible; clip-path: none; color: var(--high);
-}
-@media (hover: hover) and (pointer: fine) {
-  .event-content:hover .event-delete-alt {
-    position: static; width: 32px; height: 32px; margin: 0;
-    overflow: visible; clip-path: none; color: var(--text-3);
-  }
-  .event-content:hover .event-delete-alt:hover { color: var(--high); }
 }
 .check { border: 1px solid var(--line-strong); }
 .check .icon { opacity: 0; }
