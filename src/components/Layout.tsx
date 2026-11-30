@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError } from "../api/index.ts";
 import { useAuth } from "../auth/AuthProvider.tsx";
@@ -35,8 +35,14 @@ function sectionOf(pathname: string): Section | null {
 
 export function Layout() {
   const { user, loading, error } = useAuth();
-  const { pathname } = useLocation();
-  const isPublic = pathname === "/" || pathname === "/login" || pathname === "/terms";
+  const { pathname, hash, key } = useLocation();
+  const isPublic = pathname === "/" || pathname === "/login" || pathname === "/terms" || pathname === "/privacy";
+
+  useLayoutEffect(() => {
+    if (!hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [pathname, hash, key]);
 
   // 서버에 닿지 못한 것은 로그아웃이 아니다. 로그인 화면으로 보내지 않고 오류 화면에서 다시 시도하게 한다.
   if (!isPublic && !user && error) {
@@ -46,7 +52,7 @@ export function Layout() {
 
   return (
     <div className={isPublic ? "frame guest" : "frame"}>
-      {pathname === "/" || pathname === "/terms" ? <SiteHeader /> : null}
+      {pathname === "/" || pathname === "/terms" || pathname === "/privacy" ? <SiteHeader /> : null}
       {/* 로그인 확인 중인 앱 화면에는 손님용 머리글을 띄우지 않는다 */}
       <main className={isPublic || loading ? "guest-main" : "page"}>
         <Outlet />
@@ -56,7 +62,7 @@ export function Layout() {
         <p className="foot-links">
           <Link to="/terms">이용약관</Link>
           <span aria-hidden="true">·</span>
-          <Link to="/terms#privacy">개인정보 처리방침</Link>
+          <Link to="/privacy">개인정보 처리방침</Link>
         </p>
       </footer>
     </div>
@@ -213,7 +219,7 @@ function AppShell() {
           <p className="foot-links">
             <Link to="/terms">이용약관</Link>
             <span aria-hidden="true">·</span>
-            <Link to="/terms#privacy">개인정보 처리방침</Link>
+            <Link to="/privacy">개인정보 처리방침</Link>
           </p>
         </footer>
         <nav className="tabbar" aria-label="모바일 메뉴">
