@@ -40,7 +40,7 @@ export function HeroContract() {
           </span>
           <div className="thread">
             <p className="sender" data-arrive="0">
-              서명 전에 확인할 문장
+              서명 전에 확인할 조항
             </p>
             <p className="bubble" data-arrive="150">
               갱신요구권을 미리 포기하는 약정은 임차인에게 불리합니다
