@@ -1,6 +1,6 @@
 /**
- * 계약서별로 접수한 분석 ID를 이 브라우저에 남긴다.
- * 백엔드에는 계약서의 분석을 찾는 API가 없고 계약 상태도 SPLIT에 머물러, ID를 잃으면 결과를 다시 열 수 없다.
+ * 계약서별로 이 브라우저에서 접수한 분석의 시각을 남긴다. 진행 중에 지난 시간을 보여 주는 데만 쓴다.
+ * 어느 분석을 보여 줄지는 계약 조회의 analysisId가 정한다.
  */
 export type AnalysisRecord = { analysisId: number; startedAt: number };
 

@@ -231,8 +231,9 @@ function ContractRow({
   active: boolean;
   onLongPress: (contract: ContractSummary, x: number, y: number) => void;
 }) {
-  // 이 브라우저에서 접수한 분석이 있으면 끝날 때까지 상태를 다시 묻는다.
-  const analysis = useAnalysis(contract.contractId);
+  // 접수한 분석이 있으면 끝날 때까지 상태를 다시 묻는다. 분석은 조항을 나눈 계약에만 있다.
+  const analyzable = ["SPLIT", "ANALYZING", "ANALYZED"].includes(contract.status);
+  const analysis = useAnalysis(contract.contractId, analyzable);
   // 분석을 조회하지 못했으면 진행 중이라고 단정하지 않고 계약 상태만 보여 준다.
   const analysisStatus = analysis.error && !analysis.data ? null : analysis.status;
   const status = statusWithAnalysis(contract.status, analysisStatus);

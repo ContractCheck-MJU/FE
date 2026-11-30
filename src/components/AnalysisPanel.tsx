@@ -80,7 +80,7 @@ function Analyzing({ startedAt, clauseCount }: { startedAt: number | null; claus
     <>
       <div className="between">
         <h2 role="status">분석 중</h2>
-        <span className="meta">{elapsed} 지남</span>
+        {startedAt === null ? null : <span className="meta">{elapsed} 지남</span>}
       </div>
       {/* 백엔드가 분석 진행률을 주지 않아 비율 없이 진행 중이라는 것만 보여 준다. */}
       <div className="bar waiting-bar" role="progressbar" aria-label="분석 진행 중">

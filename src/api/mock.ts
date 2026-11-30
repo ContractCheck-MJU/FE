@@ -703,7 +703,7 @@ export const mockApi = {
   },
 
   async getContract(contractId: number) {
-    return copy(contractOrThrow(contractId));
+    return { ...copy(contractOrThrow(contractId)), analysisId: db.analysisByContract[contractId] ?? null };
   },
 
   async contractStatus(contractId: number) {
