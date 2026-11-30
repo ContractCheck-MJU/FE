@@ -813,7 +813,7 @@ a.list-row:hover { background: var(--raised); }
 .analysis { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
 .analysis > .btn { align-self: flex-start; }
 .analysis h2 { font-size: 16px; line-height: 24px; }
-.analysis a { color: var(--text); }
+.analysis a:not(.btn) { color: var(--text); }
 /* 분석 완료: 종합 점수 링. 나타날 때 한 번 채워진다 */
 .total-score { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 0; }
 .total-score .ring { width: 120px; height: 120px; }
