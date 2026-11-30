@@ -745,14 +745,36 @@ a.list-row:hover { background: var(--raised); }
 .document h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* ── 위험 분석 ── */
-.analysis { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.analysis > .between, .analysis > .bar, .analysis > .error { align-self: stretch; }
+.analysis { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.analysis > .btn { align-self: flex-start; }
 .analysis h2 { font-size: 16px; line-height: 24px; }
 .analysis a { color: var(--text); }
 /* 분석 완료: 종합 점수 링. 나타날 때 한 번 채워진다 */
-.total-score { display: flex; flex-direction: column; align-self: center; align-items: center; gap: 8px; }
-.total-score .ring { width: 128px; height: 128px; }
+.total-score { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 0; }
+.total-score .ring { width: 120px; height: 120px; }
 .total-score .ring-value { animation: fill-ring 700ms var(--ease); }
+.score-caption { font-size: 14px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.score-caption strong { font-weight: 600; color: var(--text); }
+.risk-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.risk-count {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 6px; border-radius: 10px; background: var(--raised);
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.risk-count-label {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-2); white-space: nowrap;
+}
+.risk-count-label::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); flex: none; }
+.risk-count strong { font-size: 18px; line-height: 22px; font-weight: 700; }
+.risk-count-HIGH { background: #fdecea; color: #8f1616; }
+.risk-count-HIGH .risk-count-label { color: #8f1616; }
+.risk-count-CAUTION { background: #fff6db; color: #7a4f00; }
+.risk-count-CAUTION .risk-count-label { color: #7a4f00; }
+.risk-count-SAFE { background: #e6f5ee; color: #0f5c44; }
+.risk-count-SAFE .risk-count-label { color: #0f5c44; }
+.risk-count.is-zero { opacity: 0.6; }
+.analysis-note { text-align: center; }
 @keyframes fill-ring { from { stroke-dasharray: 0 100; } }
 /* 진행률을 모를 때: 짧은 막대가 왼쪽에서 오른쪽으로 되풀이해 지나간다 */
 .waiting-bar i { width: 40%; border-radius: 4px; animation: pass 1400ms var(--ease) infinite; }
