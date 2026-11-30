@@ -63,7 +63,7 @@ type DB = {
   explainCounts: Record<number, number>;
   comparisons: Comparison[];
   milestones: Milestone[];
-  notifications: NotificationItem[];
+  notifications: (NotificationItem & { archivedAt?: string })[];
   settings: NotificationSettings;
   payments: PaymentRow[];
   orders: OrderRow[];
@@ -405,6 +405,7 @@ function fresh(): DB {
       {
         notificationId: 401,
         type: "EMAIL",
+        contractId: 1,
         title: "잔금일까지 7일 남았습니다.",
         sentAt: "2026-11-10T00:00:00.000Z",
         readAt: null,
@@ -412,9 +413,11 @@ function fresh(): DB {
       {
         notificationId: 402,
         type: "EMAIL",
+        contractId: 1,
         title: "입주일 일정을 캘린더에 넣어 두세요.",
         sentAt: "2026-11-09T00:00:00.000Z",
         readAt: "2026-11-09T01:00:00.000Z",
+        archivedAt: "2026-11-09T01:00:00.000Z",
       },
     ],
     settings: { emailEnabled: true, pushEnabled: false, remindDays: [30, 7, 1] },
@@ -486,6 +489,25 @@ function contractOrThrow(contractId: number) {
 
 function pageOf<T>(list: T[], page = 0, size = 20): Page<T> {
   return { items: list.slice(page * size, page * size + size), page, size, total: list.length };
+}
+
+function notificationOrThrow(notificationId: number) {
+  requireUser();
+  const item = db.notifications.find((notification) => notification.notificationId === notificationId);
+  if (!item) fail(404, "NOTIFICATION_NOT_FOUND", "알림을 찾지 못했습니다.");
+  return item;
+}
+
+/** 읽으면 보관함으로 옮긴다. 이미 읽은 알림은 바꾸지 않는다. */
+function readAndArchive(item: DB["notifications"][number]) {
+  if (item.readAt) return;
+  item.readAt = now();
+  item.archivedAt = item.archivedAt ?? item.readAt;
+}
+
+function notify(type: string, title: string, contractId: number | null) {
+  db.seq += 1;
+  db.notifications.unshift({ notificationId: db.seq, type, contractId, title, sentAt: now(), readAt: null });
 }
 
 function allowedFile(file: File) {
@@ -563,14 +585,14 @@ function scheduleAnalysis(contractId: number) {
     db.progress[contractId] = 100;
     db.analyses[analysisId] = analysisFrom(contractId, analysisId, clauses, "DONE");
     refreshScore(contract);
-    db.seq += 1;
-    db.notifications.unshift({
-      notificationId: db.seq,
-      type: "ANALYSIS_DONE",
-      title: `${contract.title} 분석이 완료되었습니다.`,
-      sentAt: now(),
-      readAt: null,
-    });
+    const high = clauses.filter((clause) => clause.riskLevel === "HIGH").length;
+    const caution = clauses.filter((clause) => clause.riskLevel === "CAUTION").length;
+    const safe = clauses.length - high - caution;
+    notify(
+      "ANALYSIS_DONE",
+      `"${contract.title}" 분석 완료 · 위험 ${high}건, 주의 ${caution}건, 정상 ${safe}건`,
+      contractId,
+    );
     save();
   }, 1200);
 }
@@ -1028,16 +1050,34 @@ export const mockApi = {
     return `BEGIN:VCALENDAR\nVERSION:2.0\n${events}\nEND:VCALENDAR`;
   },
 
-  async notifications(page = 0) {
+  async notifications(page = 0, archived = false) {
     requireUser();
-    return copy(pageOf(db.notifications, page));
+    const box = db.notifications.filter((item) => Boolean(item.archivedAt) === archived);
+    const unread = db.notifications.filter((item) => !item.archivedAt && !item.readAt).length;
+    return copy({ ...pageOf(box, page), unread });
   },
 
   async markNotificationRead(notificationId: number) {
+    readAndArchive(notificationOrThrow(notificationId));
+    save();
+  },
+
+  async markAllNotificationsRead() {
     requireUser();
-    const item = db.notifications.find((notification) => notification.notificationId === notificationId);
-    if (!item) fail(404, "NOTIFICATION_NOT_FOUND", "알림을 찾지 못했습니다.");
-    item.readAt = item.readAt ?? now();
+    for (const item of db.notifications) {
+      if (!item.archivedAt) readAndArchive(item);
+    }
+    save();
+  },
+
+  async archiveNotification(notificationId: number) {
+    const item = notificationOrThrow(notificationId);
+    item.archivedAt = item.archivedAt ?? now();
+    save();
+  },
+
+  async unarchiveNotification(notificationId: number) {
+    delete notificationOrThrow(notificationId).archivedAt;
     save();
   },
 
@@ -1107,6 +1147,7 @@ export const mockApi = {
     order.paymentId = payment.paymentId;
     db.credits.paidRemaining += product.credits;
     db.ledger.unshift({ type: "GRANT", amount: product.credits, refId: payment.paymentId, createdAt: now() });
+    notify("PAYMENT_DONE", `결제가 승인되어 분석 이용권 ${product.credits}회가 추가되었습니다.`, null);
     save();
     return { paymentId: payment.paymentId, status: "DONE" as const, creditsAdded: product.credits };
   },

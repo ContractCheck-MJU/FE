@@ -8,6 +8,7 @@ import {
   normalizeContractSummary,
   normalizeExplanation,
   normalizeMilestone,
+  normalizeNotification,
   normalizeStatus,
 } from "./normalize.ts";
 import type {
@@ -26,7 +27,7 @@ import type {
   Milestone,
   MilestoneDates,
   MilestoneType,
-  NotificationItem,
+  NotificationPage,
   NotificationSettings,
   Order,
   Page,
@@ -334,15 +335,34 @@ export const httpApi = {
     return data;
   },
 
-  async notifications(page = 0) {
-    const { data } = await client.get<Page<NotificationItem>>("/api/v1/notifications", {
-      params: { page, size: 20 },
+  async notifications(page = 0, archived = false): Promise<NotificationPage> {
+    const { data } = await client.get<Partial<NotificationPage>>("/api/v1/notifications", {
+      params: { page, archived },
     });
-    return data;
+    const list = items<unknown>(data).map(normalizeNotification);
+    return {
+      items: list,
+      page: data.page ?? page,
+      size: data.size ?? 20,
+      total: data.total ?? list.length,
+      unread: data.unread ?? list.filter((item) => !item.readAt).length,
+    };
   },
 
   async markNotificationRead(notificationId: number) {
     await client.patch(`/api/v1/notifications/${notificationId}/read`);
+  },
+
+  async markAllNotificationsRead() {
+    await client.patch("/api/v1/notifications/read-all");
+  },
+
+  async archiveNotification(notificationId: number) {
+    await client.put(`/api/v1/notifications/${notificationId}/archive`);
+  },
+
+  async unarchiveNotification(notificationId: number) {
+    await client.delete(`/api/v1/notifications/${notificationId}/archive`);
   },
 
   async saveNotificationSettings(body: NotificationSettings) {

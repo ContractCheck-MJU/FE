@@ -170,10 +170,19 @@ export type CalendarHoliday = {
 
 export type NotificationItem = {
   notificationId: number;
+  /** ANALYSIS_DONE, ANALYSIS_FAILED, PAYMENT_DONE 등 */
   type: string;
+  /** 알림이 가리키는 계약. 계약과 무관하거나 삭제됐으면 null */
+  contractId: number | null;
   title: string;
   sentAt: string;
   readAt: string | null;
+};
+
+/** 알림 목록 또는 보관함의 한 페이지 */
+export type NotificationPage = Page<NotificationItem> & {
+  /** 보관함을 뺀 읽지 않은 건수 */
+  unread: number;
 };
 
 export type NotificationSettings = {
@@ -237,6 +246,7 @@ export type LedgerEntry = {
   type: LedgerType;
   amount: number;
   refId: number | null;
+
   createdAt: string;
 };
 
