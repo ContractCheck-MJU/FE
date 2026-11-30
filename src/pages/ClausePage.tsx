@@ -52,7 +52,9 @@ export function ClausePage() {
         {explanation ? (
           <>
             <p>{explanation.text}</p>
-            <p className="note">{explanation.suggestion}</p>
+            {clause?.riskLevel !== "SAFE" && explanation.suggestion ? (
+              <p className="note">{explanation.suggestion}</p>
+            ) : null}
             <Disclaimer text={explanation.disclaimer} />
           </>
         ) : (
