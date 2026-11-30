@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { forgetExplanationId, recallExplanationId, rememberExplanationId } from "../analysis/store.ts";
 import { api, ApiError } from "../api/index.ts";
@@ -11,6 +11,7 @@ import { Icon } from "./Icons.tsx";
 type Props = {
   clause: Clause;
   result: AnalysisClause;
+  inSheet?: boolean;
 };
 
 const senderLabel: Record<RiskLevel, string> = {
@@ -19,10 +20,11 @@ const senderLabel: Record<RiskLevel, string> = {
   SAFE: "조항 분석 결과",
 };
 
-export function ClauseDetailCard({ clause, result }: Props) {
+export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
+  const queryClient = useQueryClient();
   const [savedId, setSavedId] = useState<number | null>(() => recallExplanationId(clause.clauseId));
   const [expanded, setExpanded] = useState<boolean>(
-    () => result.riskLevel !== "SAFE" || recallExplanationId(clause.clauseId) !== null,
+    () => inSheet || result.riskLevel !== "SAFE" || recallExplanationId(clause.clauseId) !== null,
   );
   const [created, setCreated] = useState<Explanation | null>(null);
 
@@ -44,12 +46,14 @@ export function ClauseDetailCard({ clause, result }: Props) {
       setCreated(data);
       setSavedId(data.explanationId);
       rememberExplanationId(clause.clauseId, data.explanationId);
+      queryClient.setQueryData(["explanation", data.explanationId], data);
     },
   });
 
   const explanation = created ?? recalled.data ?? null;
   const usedUp = explain.error instanceof ApiError && explain.error.code === "REGENERATE_LIMIT";
-  if (!expanded) {
+
+  if (!inSheet && !expanded) {
     return (
       <div className="clause-detail-toggle">
         <button className="text-btn" type="button" onClick={() => setExpanded(true)}>
@@ -60,14 +64,17 @@ export function ClauseDetailCard({ clause, result }: Props) {
   }
 
   return (
-    <div className="chat clause-chat" aria-label={`${clause.title || `조항 ${clause.no}`} 세부 분석`}>
+    <div
+      className={inSheet ? "chat clause-chat clause-chat-sheet" : "chat clause-chat"}
+      aria-label={`${clause.title || `조항 ${clause.no}`} 세부 분석`}
+    >
       <span className={`avatar avatar-${result.riskLevel}`} aria-hidden="true">
         <Icon name="marker" />
       </span>
       <div className="thread">
         <div className="clause-thread-head">
           <p className="sender">{senderLabel[result.riskLevel]}</p>
-          {result.riskLevel === "SAFE" ? (
+          {!inSheet && result.riskLevel === "SAFE" ? (
             <button className="text-btn meta" type="button" onClick={() => setExpanded(false)}>
               접기
             </button>
