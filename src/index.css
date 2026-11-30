@@ -363,12 +363,13 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .suggestion-bubble p:last-child { white-space: pre-wrap; line-height: 22px; }
 .clause-citations { display: flex; flex-direction: column; align-self: stretch; gap: 8px; }
 .citation { border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-.citation summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.citation summary { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; }
 .citation summary::-webkit-details-marker { display: none; }
 /* 접힘·펼침 표시 */
-.citation summary::after { content: "+"; margin-left: auto; color: var(--text-3); font-size: 16px; line-height: 20px; }
+.citation summary::after { content: "+"; flex: none; color: var(--text-3); font-size: 16px; line-height: 20px; }
 .citation[open] summary::after { content: "−"; }
-.citation-title { flex: 1 1 160px; min-width: 0; font-weight: 500; }
+.citation-title { flex: 1; min-width: 0; font-weight: 500; }
+.citation-ref { flex: none; white-space: nowrap; }
 .citation-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .citation-text { max-height: 320px; overflow: auto; white-space: pre-wrap; line-height: 22px; }
 .clause-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
