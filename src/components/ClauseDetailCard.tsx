@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { forgetExplanationId, recallExplanationId, rememberExplanationId } from "../analysis/store.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { AnalysisClause, Clause, Explanation, RiskLevel } from "../api/types.ts";
-import { riskLabel } from "../labels.ts";
 import { CitationList } from "./CitationList.tsx";
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
@@ -50,9 +49,6 @@ export function ClauseDetailCard({ clause, result }: Props) {
 
   const explanation = created ?? recalled.data ?? null;
   const usedUp = explain.error instanceof ApiError && explain.error.code === "REGENERATE_LIMIT";
-  // 모델은 아직 위험 유형을 배우지 않아 RISK_CANDIDATE 같은 내부 코드를 준다. 사람이 읽는 한글 유형만 보여 준다.
-  const typeText = /[가-힣]/.test(result.riskType) && result.riskType !== "미분류" ? result.riskType : null;
-
   if (!expanded) {
     return (
       <div className="clause-detail-toggle">
@@ -81,13 +77,6 @@ export function ClauseDetailCard({ clause, result }: Props) {
         {explanation ? (
           <p className="bubble clause-explain-text">{explanation.text}</p>
         ) : null}
-
-        {/* 조항별 모델 점수는 보정하지 않은 출력이라 보여 주지 않는다. 점수는 분석 완료 영역의 종합 점수만 쓴다. */}
-        <div className="bubble verdict">
-          <span className={`risk-tag risk-tag-${result.riskLevel}`}>{riskLabel[result.riskLevel]}</span>
-          <span>{typeText ?? (result.riskLevel === "SAFE" ? "특이 사항을 찾지 못했습니다" : "확인이 필요한 문장")}</span>
-          {result.lowConfidence ? <span className="meta">판정 신뢰도 낮음</span> : null}
-        </div>
 
         {explanation?.suggestion ? (
           <div className="bubble suggestion-bubble">
