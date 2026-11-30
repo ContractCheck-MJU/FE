@@ -7,12 +7,15 @@ import { extractContractDates, registerContractMilestones } from "../analysis/ex
 import { forgetAnalysis } from "../analysis/store.ts";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { useReadingClause } from "../analysis/useReadingClause.ts";
+import { rememberReplacements, type CompareView } from "../analysis/replacement.ts";
+import { useReplacements } from "../analysis/useReplacements.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus, MilestoneDates } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
 import { BottomSheet } from "../components/BottomSheet.tsx";
 import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
 import { ClausePopover } from "../components/ClausePopover.tsx";
+import { ClauseText } from "../components/ClauseText.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
@@ -27,6 +30,12 @@ const milestoneFields: Array<{ key: keyof MilestoneDates; label: string }> = [
   { key: "balanceDate", label: "잔금일" },
   { key: "moveInDate", label: "입주일" },
   { key: "endDate", label: "만기일" },
+];
+
+const compareViews: Array<{ key: CompareView; label: string }> = [
+  { key: "original", label: "원본" },
+  { key: "compare", label: "비교" },
+  { key: "revised", label: "교체본" },
 ];
 
 const MOBILE_QUERY = "(max-width: 859px)";
@@ -114,6 +123,7 @@ export function ContractPage() {
     mutationFn: () => api.deleteContract(contractId),
     onSuccess: async () => {
       forgetAnalysis(contractId);
+      rememberReplacements(contractId, {});
       await queryClient.invalidateQueries({ queryKey: ["contracts"] });
       navigate("/contracts");
     },
@@ -213,6 +223,8 @@ export function ContractPage() {
   }
 
   const analysis = useAnalysis(contractId);
+  const replacements = useReplacements(contractId);
+  const replacedCount = items.filter((clause) => replacements.items[clause.clauseId] !== undefined).length;
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
   const split = current === "SPLIT" || current === "ANALYZING" || current === "ANALYZED";
   const analysisFailed = split && analysis.status === "FAILED";
@@ -380,9 +392,26 @@ export function ContractPage() {
             </nav>
           ) : null}
         </aside>
-        <article className="sheet document">
+        <article className={replacedCount > 0 ? "sheet document has-compare" : "sheet document"}>
           {detail ? <p className="meta doc-kind">{contractTypeLabel[detail.contractType]} 계약서</p> : null}
           <p className="doc-title">{detail?.title ?? "계약서"}</p>
+          {replacedCount > 0 ? (
+            <div className="compare-bar">
+              <div className="segmented" role="group" aria-label="계약서 보기 방식">
+                {compareViews.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={replacements.view === key}
+                    onClick={() => replacements.setView(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="meta">조항 {replacedCount}개 교체 · 이 브라우저에만 저장</p>
+            </div>
+          ) : null}
           {items.length === 0 ? <p className="muted">아직 나뉜 조항이 없습니다.</p> : null}
           {items.map((clause, index) => {
             const result = results.get(clause.clauseId);
@@ -435,21 +464,18 @@ export function ContractPage() {
                     </button>
                   ) : null}
                 </h2>
-                <p className="body">
-                  {result ? (
-                    <span
-                      className={
-                        isOpen
-                          ? `clause-body-mark clause-body-mark-${result.riskLevel} is-highlighted`
-                          : `clause-body-mark clause-body-mark-${result.riskLevel}`
-                      }
-                    >
-                      {clause.text}
-                    </span>
-                  ) : (
-                    clause.text
-                  )}
-                </p>
+                <ClauseText
+                  text={clause.text}
+                  markClass={
+                    result
+                      ? `clause-body-mark clause-body-mark-${result.riskLevel}${isOpen ? " is-highlighted" : ""}`
+                      : undefined
+                  }
+                  replacement={replacements.items[clause.clauseId]}
+                  view={replacements.view}
+                  playing={replacements.playing === clause.clauseId}
+                  onPlayed={replacements.finishPlaying}
+                />
               </section>
             );
           })}
@@ -467,7 +493,19 @@ export function ContractPage() {
         const activeBadge = activeResult ? <RiskBadge level={activeResult.riskLevel} /> : null;
         const detailNode =
           activeClause && activeResult ? (
-            <ClauseDetailCard key={activeClause.clauseId} clause={activeClause} result={activeResult} inSheet />
+            <ClauseDetailCard
+              key={activeClause.clauseId}
+              clause={activeClause}
+              result={activeResult}
+              inSheet
+              replaced={replacements.items[activeClause.clauseId]}
+              onReplace={(text) => {
+                replacements.replace(activeClause.clauseId, text);
+                // 모바일 시트는 본문을 가리므로 닫고 바뀌는 모습을 보여 준다.
+                if (isMobile) closeOverlay();
+              }}
+              onRestore={() => replacements.restore(activeClause.clauseId)}
+            />
           ) : null;
         return (
           <>
