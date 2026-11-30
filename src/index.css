@@ -469,13 +469,57 @@ a.list-row:hover { background: var(--raised); }
 .calendar-grid span { display: grid; place-items: center; height: 36px; border-radius: 8px; }
 .calendar-grid em { padding: 0 4px; font-style: normal; font-weight: 600; }
 .calendar-grid .today { box-shadow: inset 0 0 0 1px var(--text); }
-.event { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; border-top: 1px solid var(--line); }
-.event:first-child { border-top: 0; }
-.event .when { font-weight: 500; font-variant-numeric: tabular-nums; }
-.event.late .when { color: var(--high); }
-.event.done .when, .event.done h3 { color: var(--text-3); }
-.event.done h3 { text-decoration: line-through; }
-.tools { display: flex; gap: 4px; }
+.event-swipe {
+  position: relative; contain: content; border-top: 1px solid var(--line);
+}
+.event-swipe:first-child { border-top: 0; }
+.event-track {
+  display: grid; grid-template-columns: 100% 100%;
+  overflow-x: scroll; overflow-y: clip;
+  overscroll-behavior-x: none; scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+.event-track::-webkit-scrollbar { display: none; }
+.event-track::after {
+  content: ""; scroll-snap-align: start; background: #dc2626;
+}
+.event-delete-cue {
+  position: absolute; right: 20px; top: 50%; z-index: 1;
+  display: inline-flex; align-items: center; gap: 6px;
+  color: #fff; font-size: 13px; font-weight: 600;
+  translate: 0 -50%; pointer-events: none;
+  transition: scale 200ms var(--ease), opacity 200ms var(--ease);
+}
+.event-swipe.is-activating .event-delete-cue { scale: 1.15; }
+@media (forced-colors: active) {
+  .event-delete-cue { forced-color-adjust: none; color: CanvasText; }
+}
+.event-content {
+  position: relative; z-index: 2; scroll-snap-align: start;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 64px; padding: 12px 16px; background: var(--card);
+}
+.event-content .when { font-weight: 500; font-variant-numeric: tabular-nums; }
+.event-swipe.late .when { color: var(--high); }
+.event-swipe.done .when, .event-swipe.done h3 { color: var(--text-3); }
+.event-swipe.done h3 { text-decoration: line-through; }
+.tools { display: flex; align-items: center; gap: 4px; }
+/* 기본 화면(모바일 포함)에서는 휴지통 버튼을 숨기고, 키보드 포커스나 데스크톱 hover에서만 대안 컨트롤로 노출한다 */
+.event-delete-alt {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); border: 0;
+}
+.event-delete-alt:focus-visible {
+  position: static; width: 32px; height: 32px; margin: 0;
+  overflow: visible; clip-path: none; color: var(--high);
+}
+@media (hover: hover) and (pointer: fine) {
+  .event-content:hover .event-delete-alt {
+    position: static; width: 32px; height: 32px; margin: 0;
+    overflow: visible; clip-path: none; color: var(--text-3);
+  }
+  .event-content:hover .event-delete-alt:hover { color: var(--high); }
+}
 .check { border: 1px solid var(--line-strong); }
 .check .icon { opacity: 0; }
 .check[aria-pressed="true"], .check[aria-pressed="true"]:hover { background: var(--text); border-color: var(--text); color: #fff; }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api/index.ts";
 import type { Milestone, MilestoneDates, MilestoneType } from "../api/types.ts";
 import { Dialog } from "../components/Dialog.tsx";
@@ -29,6 +29,7 @@ export function MilestonesPage() {
   const list = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones(), throwOnError: pageError });
   const [dialog, setDialog] = useState<"generate" | "add" | null>(null);
   const [target, setTarget] = useState<Milestone | null>(null);
+  const [statusMessage, setStatusMessage] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["milestones"] });
 
   const toggle = useMutation({
@@ -36,9 +37,10 @@ export function MilestonesPage() {
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: (id: number) => api.deleteMilestone(id),
-    onSuccess: async () => {
+    mutationFn: (item: Milestone) => api.deleteMilestone(item.milestoneId),
+    onSuccess: async (_data, item) => {
       setTarget(null);
+      setStatusMessage(`${item.title} 일정을 삭제했습니다.`);
       await refresh();
     },
   });
@@ -68,45 +70,27 @@ export function MilestonesPage() {
           </Empty>
         ) : null}
         {items.length > 0 ? (
-          <ul className="card list">
+          <ul className="card list" role="list" aria-label="계약 일정 목록">
             {items.map((item) => {
               const late = !item.done && daysUntil(item.dueDate) < 0;
               return (
-                <li key={item.milestoneId} className={["event", late ? "late" : "", item.done ? "done" : ""].join(" ")}>
-                  <span className="when">{item.done ? "완료" : dday(item.dueDate)}</span>
-                  <div>
-                    <h3>{item.title}</h3>
-                    <p className="meta">
-                      {formatDate(item.dueDate)} · {milestoneLabel[item.type] ?? item.type} · 알림{" "}
-                      {item.remindDays.join(", ")}일 전{late ? " · 지난 일정" : ""}
-                    </p>
-                  </div>
-                  <div className="tools">
-                    <button
-                      className="icon-btn check"
-                      type="button"
-                      aria-pressed={item.done}
-                      aria-label={`${item.title} ${item.done ? "완료 취소" : "완료"}`}
-                      disabled={toggle.isPending}
-                      onClick={() => toggle.mutate({ id: item.milestoneId, done: !item.done })}
-                    >
-                      <Icon name="check" />
-                    </button>
-                    <button
-                      className="icon-btn"
-                      type="button"
-                      aria-label={`${item.title} 삭제`}
-                      onClick={() => setTarget(item)}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </div>
-                </li>
+                <SwipeableMilestoneRow
+                  key={item.milestoneId}
+                  item={item}
+                  late={late}
+                  pendingDelete={target?.milestoneId === item.milestoneId}
+                  toggling={toggle.isPending}
+                  onToggle={() => toggle.mutate({ id: item.milestoneId, done: !item.done })}
+                  onRequestDelete={() => setTarget(item)}
+                />
               );
             })}
           </ul>
         ) : null}
       </div>
+      <p role="status" className="sr-only">
+        {statusMessage}
+      </p>
 
       <Dialog open={dialog === "generate"} title="계약서에서 일정 만들기" onClose={() => setDialog(null)}>
         <GenerateForm onDone={() => setDialog(null)} />
@@ -125,13 +109,155 @@ export function MilestonesPage() {
             className="btn btn-danger"
             type="button"
             disabled={remove.isPending}
-            onClick={() => target && remove.mutate(target.milestoneId)}
+            onClick={() => target && remove.mutate(target)}
           >
             삭제
           </button>
         </div>
       </Dialog>
     </>
+  );
+}
+
+type SwipeableMilestoneRowProps = {
+  item: Milestone;
+  late: boolean;
+  pendingDelete: boolean;
+  toggling: boolean;
+  onToggle: () => void;
+  onRequestDelete: () => void;
+};
+
+/**
+ * CSS Scroll Snap 기반 왼쪽 스와이프 삭제 행.
+ * 왼쪽으로 밀면 빨간 삭제 배경과 휴지통 아이콘이 드러나고, 임계점을 넘으면 삭제 확인 모달을 연다.
+ * 모달에서 취소하면 원래 위치로 부드럽게 되돌아간다.
+ */
+function SwipeableMilestoneRow({
+  item,
+  late,
+  pendingDelete,
+  toggling,
+  onToggle,
+  onRequestDelete,
+}: SwipeableMilestoneRowProps) {
+  const itemRef = useRef<HTMLLIElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const armedRef = useRef(true);
+  const wasPendingRef = useRef(false);
+  const requestDeleteRef = useRef(onRequestDelete);
+  const [activating, setActivating] = useState(false);
+
+  useEffect(() => {
+    requestDeleteRef.current = onRequestDelete;
+  }, [onRequestDelete]);
+
+  useEffect(() => {
+    const row = itemRef.current;
+    const track = trackRef.current;
+    const content = contentRef.current;
+    if (!row || !track || !content) return;
+
+    const activateThreshold = 0.78;
+    const commitThreshold = 0.35;
+    let innerObserver: IntersectionObserver | null = null;
+
+    const viewportObserver = new IntersectionObserver((entries) => {
+      const visible = entries.at(-1)?.isIntersecting ?? false;
+      if (visible) {
+        if (!innerObserver) {
+          innerObserver = new IntersectionObserver(
+            (innerEntries) => {
+              const entry = innerEntries.at(-1);
+              if (!entry) return;
+              const ratio = entry.intersectionRatio;
+
+              if (ratio >= 0.92) {
+                armedRef.current = true;
+                setActivating(false);
+                return;
+              }
+
+              setActivating(ratio < activateThreshold);
+
+              if (ratio < commitThreshold && armedRef.current) {
+                armedRef.current = false;
+                requestDeleteRef.current();
+              }
+            },
+            { root: track, threshold: [commitThreshold, activateThreshold, 0.92] },
+          );
+        }
+        innerObserver.observe(content);
+      } else {
+        innerObserver?.unobserve(content);
+      }
+    });
+
+    viewportObserver.observe(row);
+    return () => {
+      viewportObserver.disconnect();
+      innerObserver?.disconnect();
+    };
+  }, []);
+
+  // 삭제 모달을 닫거나 취소했을 때 왼쪽으로 밀려 있던 행을 제자리로 되돌린다.
+  useEffect(() => {
+    if (wasPendingRef.current && !pendingDelete) {
+      const track = trackRef.current;
+      if (track && track.scrollLeft > 0) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        track.scrollTo({ left: 0, behavior: reduce ? "instant" : "smooth" });
+      }
+    }
+    wasPendingRef.current = pendingDelete;
+  }, [pendingDelete]);
+
+  return (
+    <li
+      ref={itemRef}
+      className={["event-swipe", late ? "late" : "", item.done ? "done" : "", activating ? "is-activating" : ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <div className="event-delete-cue" aria-hidden="true">
+        <Icon name="trash" />
+        <span>삭제</span>
+      </div>
+      <div ref={trackRef} className="event-track">
+        <div ref={contentRef} className="event-content">
+          <span className="when">{item.done ? "완료" : dday(item.dueDate)}</span>
+          <div>
+            <h3>{item.title}</h3>
+            <p className="meta">
+              {formatDate(item.dueDate)} · {milestoneLabel[item.type] ?? item.type} · 알림{" "}
+              {item.remindDays.join(", ")}일 전{late ? " · 지난 일정" : ""}
+            </p>
+          </div>
+          <div className="tools">
+            <button
+              className="icon-btn check"
+              type="button"
+              aria-pressed={item.done}
+              aria-label={`${item.title} ${item.done ? "완료 취소" : "완료"}`}
+              disabled={toggling}
+              onClick={onToggle}
+            >
+              <Icon name="check" />
+            </button>
+            <button
+              className="icon-btn event-delete-alt"
+              type="button"
+              aria-label={`${item.title} 삭제`}
+              onClick={onRequestDelete}
+            >
+              <Icon name="trash" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }
 
