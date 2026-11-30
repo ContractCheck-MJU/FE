@@ -65,6 +65,8 @@ export const ledgerLabel: Record<LedgerType, string> = {
 
 export const paymentLabel: Record<PaymentStatus, string> = {
   READY: "대기",
+  IN_PROGRESS: "처리 중",
+  WAITING_FOR_DEPOSIT: "입금 대기",
   DONE: "결제 완료",
   CANCELED: "취소",
   FAILED: "실패",

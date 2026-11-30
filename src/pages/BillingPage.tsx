@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/index.ts";
-import type { Payment } from "../api/types.ts";
+import type { Payment, PaymentMethod, PaymentStatus } from "../api/types.ts";
+import { DepositAccountCard } from "../components/DepositAccountCard.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
 import { pageError } from "../errors.ts";
@@ -10,16 +11,22 @@ import { formatDate, formatWon } from "../format.ts";
 import { ledgerLabel, paymentLabel } from "../labels.ts";
 import { canUseToss, requestTossPayment } from "../payments/toss.ts";
 
+const paymentMethods: { value: PaymentMethod; label: string }[] = [
+  { value: "CARD", label: "카드" },
+  { value: "VIRTUAL_ACCOUNT", label: "무통장입금" },
+];
+
 export function BillingPage() {
   const [params, setParams] = useSearchParams();
   const showLedger = params.get("tab") === "use";
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits(), throwOnError: pageError });
   const products = useQuery({ queryKey: ["products"], queryFn: () => api.products(), throwOnError: pageError });
+  const [method, setMethod] = useState<PaymentMethod>("CARD");
   const order = useMutation({
     mutationFn: (productId: number) => api.createOrder(productId),
     onSuccess: async (created) => {
       if (!canUseToss()) return;
-      await requestTossPayment(created);
+      await requestTossPayment(created, method);
     },
   });
 
@@ -36,6 +43,21 @@ export function BillingPage() {
         <Balance label="무료" count={credits.data?.freeRemaining} />
         <Balance label="유료" count={credits.data?.paidRemaining} />
       </div>
+      {canUseToss() ? (
+        <div className="field">
+          <span>결제 수단</span>
+          <div className="segmented" role="group" aria-label="결제 수단">
+            {paymentMethods.map((item) => (
+              <button key={item.value} type="button" aria-pressed={method === item.value} onClick={() => setMethod(item.value)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {method === "VIRTUAL_ACCOUNT" ? (
+            <p className="meta">발급된 계좌에 입금하면 이용권이 추가됩니다. 이 방식은 화면에서 취소할 수 없습니다.</p>
+          ) : null}
+        </div>
+      ) : null}
       <ul className="card list">
         {products.data?.items.map((product) => (
           <li key={product.id} className="list-row product">
@@ -64,6 +86,9 @@ export function BillingPage() {
     </div>
   );
 }
+
+/** 입금이나 승인이 아직 끝나지 않은 상태 */
+const unfinished: PaymentStatus[] = ["IN_PROGRESS", "WAITING_FOR_DEPOSIT"];
 
 function Balance({ label, count }: { label: string; count?: number }) {
   return (
@@ -96,7 +121,13 @@ function Tickets({ count }: { count: number }) {
 
 function Payments() {
   const queryClient = useQueryClient();
-  const payments = useQuery({ queryKey: ["payments"], queryFn: () => api.payments() });
+  const payments = useQuery({
+    queryKey: ["payments"],
+    queryFn: () => api.payments(),
+    // 입금을 기다리는 결제가 있으면 확인될 때까지 다시 묻는다. 서버는 이때 토스에 조회한다.
+    refetchInterval: (query) =>
+      query.state.data?.items.some((item) => item.status === "WAITING_FOR_DEPOSIT") ? 5000 : false,
+  });
   const [target, setTarget] = useState<Payment | null>(null);
   const [reason, setReason] = useState("단순 변심");
   const cancel = useMutation({
@@ -109,6 +140,13 @@ function Payments() {
     },
   });
   const items = payments.data?.items ?? [];
+  const waiting = items.filter((item) => item.status === "WAITING_FOR_DEPOSIT").length;
+
+  // 대기 중이던 결제가 끝나면 이용권과 사용 내역이 바뀐다.
+  useEffect(() => {
+    void queryClient.invalidateQueries({ queryKey: ["credits"] });
+    void queryClient.invalidateQueries({ queryKey: ["ledger"] });
+  }, [waiting, queryClient]);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -129,8 +167,11 @@ function Payments() {
                   {formatWon(payment.amount)} · {paymentLabel[payment.status]} ·{" "}
                   {payment.approvedAt ? formatDate(payment.approvedAt) : "승인 전"}
                 </p>
+                {payment.status === "WAITING_FOR_DEPOSIT" && payment.virtualAccount ? (
+                  <DepositAccountCard account={payment.virtualAccount} amount={payment.amount} />
+                ) : null}
               </div>
-              {payment.status === "DONE" ? (
+              {payment.status === "DONE" && payment.method !== "가상계좌" ? (
                 <button className="btn" type="button" onClick={() => setTarget(payment)}>
                   미사용분 취소
                 </button>
@@ -194,47 +235,69 @@ function Ledger() {
 export function BillingSuccessPage() {
   const [params] = useSearchParams();
   const queryClient = useQueryClient();
-  const [message, setMessage] = useState("결제를 확인하고 있습니다.");
   const paymentKey = params.get("paymentKey") ?? "";
   const orderId = params.get("orderId") ?? "";
   const amount = Number(params.get("amount") ?? 0);
 
+  // 승인은 한 번만 보낸다. useQuery는 화면이 다시 그려져도 같은 요청을 반복하지 않는다.
+  const confirm = useQuery({
+    queryKey: ["payment-confirm", orderId],
+    queryFn: () => api.confirmPayment({ paymentKey, orderId, amount }),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+  const alreadyConfirmed = confirm.error instanceof ApiError && confirm.error.code === "ALREADY_CONFIRMED";
+  const waitingNow = confirm.data?.status === "WAITING_FOR_DEPOSIT";
+  // 입금 대기이거나 이미 접수된 주문(새로고침)이면 결제 내역에서 지금 상태를 읽는다.
+  const history = useQuery({
+    queryKey: ["payments"],
+    queryFn: () => api.payments(),
+    enabled: waitingNow || alreadyConfirmed,
+    refetchInterval: (query) => {
+      const status = query.state.data?.items.find((item) => item.orderId === orderId)?.status;
+      return status === undefined || unfinished.includes(status) ? 3000 : false;
+    },
+  });
+  const found = history.data?.items.find((item) => item.orderId === orderId);
+  const account = found ? found.virtualAccount : confirm.data?.virtualAccount;
+  const waiting = found ? found.status === "WAITING_FOR_DEPOSIT" : waitingNow;
+  const finished = confirm.data?.status === "DONE" || found?.status === "DONE";
+
   useEffect(() => {
-    let ignore = false;
-    void api
-      .confirmPayment({ paymentKey, orderId, amount })
-      .then(async (result) => {
-        if (ignore) return;
-        setMessage(`결제가 완료되었습니다. 분석 ${result.creditsAdded}회가 추가되었습니다.`);
-        await queryClient.invalidateQueries({ queryKey: ["credits"] });
-        await queryClient.invalidateQueries({ queryKey: ["payments"] });
-      })
-      .catch((error: unknown) => {
-        if (ignore) return;
-        if (error instanceof ApiError && error.code === "ALREADY_CONFIRMED") {
-          setMessage("이미 처리된 결제입니다.");
-          return;
-        }
-        setMessage(error instanceof ApiError ? error.message : "결제 승인에 실패했습니다.");
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [amount, orderId, paymentKey, queryClient]);
+    if (!finished) return;
+    for (const key of ["credits", "payments", "ledger"]) void queryClient.invalidateQueries({ queryKey: [key] });
+  }, [finished, queryClient]);
+
+  let message = "결제를 확인하고 있습니다.";
+  if (finished) {
+    message =
+      confirm.data?.status === "DONE"
+        ? `결제가 완료되었습니다. 분석 ${confirm.data.creditsAdded}회가 추가되었습니다.`
+        : "입금이 확인되었습니다. 이용권이 추가되었습니다.";
+  } else if (waiting) {
+    message = "아래 계좌로 입금해 주세요. 입금이 확인되면 이 화면이 바뀝니다.";
+  } else if (alreadyConfirmed) {
+    message = "이미 처리된 결제입니다.";
+  } else if (confirm.error) {
+    message = confirm.error instanceof ApiError ? confirm.error.message : "결제 승인에 실패했습니다.";
+  }
 
   return (
     <div className="narrow">
       <div className="page-head">
         <h1>결제 결과</h1>
       </div>
-      <p className="card">{message}</p>
+      <div className="card stack">
+        <p role="status">{message}</p>
+        {waiting && account ? <DepositAccountCard account={account} amount={found?.amount ?? amount} /> : null}
+      </div>
+      <ErrorNote error={history.error} />
       <Link className="btn" to="/billing">
         플랜으로
       </Link>
     </div>
   );
 }
-
 export function BillingFailPage() {
   const [params] = useSearchParams();
   return (
