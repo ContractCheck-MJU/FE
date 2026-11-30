@@ -33,6 +33,22 @@ function sectionOf(pathname: string): Section | null {
   return Object.values(items).find((item) => item.to === pathname)?.section ?? null;
 }
 
+function SiteFooter() {
+  return (
+    <footer className="foot">
+      <Disclaimer />
+      <p className="disclaimer foot-notice">
+        본 프로젝트는 명지대학교 2026-2 생성형 인공지능 프로젝트의 시연 페이지입니다.
+      </p>
+      <p className="foot-links">
+        <Link to="/terms">이용약관</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/privacy">개인정보 처리방침</Link>
+      </p>
+    </footer>
+  );
+}
+
 export function Layout() {
   const { user, loading, error } = useAuth();
   const { pathname, hash } = useLocation();
@@ -57,14 +73,7 @@ export function Layout() {
       <main className={isPublic || loading ? "guest-main" : "page"}>
         <Outlet />
       </main>
-      <footer className="foot">
-        <Disclaimer />
-        <p className="foot-links">
-          <Link to="/terms">이용약관</Link>
-          <span aria-hidden="true">·</span>
-          <Link to="/privacy">개인정보 처리방침</Link>
-        </p>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
@@ -223,14 +232,7 @@ function AppShell() {
           <ErrorNote error={logout.error} />
           <Outlet />
         </main>
-        <footer className="foot">
-          <Disclaimer />
-          <p className="foot-links">
-            <Link to="/terms">이용약관</Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/privacy">개인정보 처리방침</Link>
-          </p>
-        </footer>
+        <SiteFooter />
         <nav className="tabbar" aria-label="모바일 메뉴">
           {tabItems.map((item) => (
             <Link key={item.to} to={item.to} aria-current={current === item.section ? "page" : undefined}>
