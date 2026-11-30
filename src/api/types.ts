@@ -97,6 +97,8 @@ export type AnalysisClause = {
   lowConfidence: boolean;
   evidence: string;
   similarCases: SimilarCase[];
+  /** 이 조항에 가장 최근에 만든 설명. 없으면 null */
+  explanationId?: number | null;
 };
 
 export type Analysis = {
