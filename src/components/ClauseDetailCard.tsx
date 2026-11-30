@@ -1,9 +1,8 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { forgetExplanationId, recallExplanationId, rememberExplanationId } from "../analysis/store.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { AnalysisClause, Clause, Explanation, RiskLevel } from "../api/types.ts";
-import { riskLabel } from "../labels.ts";
 import { CitationList } from "./CitationList.tsx";
 import { Disclaimer } from "./Disclaimer.tsx";
 import { ErrorNote } from "./Feedback.tsx";
@@ -12,6 +11,7 @@ import { Icon } from "./Icons.tsx";
 type Props = {
   clause: Clause;
   result: AnalysisClause;
+  inSheet?: boolean;
 };
 
 const senderLabel: Record<RiskLevel, string> = {
@@ -20,10 +20,11 @@ const senderLabel: Record<RiskLevel, string> = {
   SAFE: "조항 분석 결과",
 };
 
-export function ClauseDetailCard({ clause, result }: Props) {
+export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
+  const queryClient = useQueryClient();
   const [savedId, setSavedId] = useState<number | null>(() => recallExplanationId(clause.clauseId));
   const [expanded, setExpanded] = useState<boolean>(
-    () => result.riskLevel !== "SAFE" || recallExplanationId(clause.clauseId) !== null,
+    () => inSheet || result.riskLevel !== "SAFE" || recallExplanationId(clause.clauseId) !== null,
   );
   const [created, setCreated] = useState<Explanation | null>(null);
 
@@ -45,15 +46,14 @@ export function ClauseDetailCard({ clause, result }: Props) {
       setCreated(data);
       setSavedId(data.explanationId);
       rememberExplanationId(clause.clauseId, data.explanationId);
+      queryClient.setQueryData(["explanation", data.explanationId], data);
     },
   });
 
   const explanation = created ?? recalled.data ?? null;
   const usedUp = explain.error instanceof ApiError && explain.error.code === "REGENERATE_LIMIT";
-  // 모델은 아직 위험 유형을 배우지 않아 RISK_CANDIDATE 같은 내부 코드를 준다. 사람이 읽는 한글 유형만 보여 준다.
-  const typeText = /[가-힣]/.test(result.riskType) && result.riskType !== "미분류" ? result.riskType : null;
 
-  if (!expanded) {
+  if (!inSheet && !expanded) {
     return (
       <div className="clause-detail-toggle">
         <button className="text-btn" type="button" onClick={() => setExpanded(true)}>
@@ -64,14 +64,17 @@ export function ClauseDetailCard({ clause, result }: Props) {
   }
 
   return (
-    <div className="chat clause-chat" aria-label={`${clause.title || `조항 ${clause.no}`} 세부 분석`}>
+    <div
+      className={inSheet ? "chat clause-chat clause-chat-sheet" : "chat clause-chat"}
+      aria-label={`${clause.title || `조항 ${clause.no}`} 세부 분석`}
+    >
       <span className={`avatar avatar-${result.riskLevel}`} aria-hidden="true">
         <Icon name="marker" />
       </span>
       <div className="thread">
         <div className="clause-thread-head">
           <p className="sender">{senderLabel[result.riskLevel]}</p>
-          {result.riskLevel === "SAFE" ? (
+          {!inSheet && result.riskLevel === "SAFE" ? (
             <button className="text-btn meta" type="button" onClick={() => setExpanded(false)}>
               접기
             </button>
@@ -81,13 +84,6 @@ export function ClauseDetailCard({ clause, result }: Props) {
         {explanation ? (
           <p className="bubble clause-explain-text">{explanation.text}</p>
         ) : null}
-
-        {/* 조항별 모델 점수는 보정하지 않은 출력이라 보여 주지 않는다. 점수는 분석 완료 영역의 종합 점수만 쓴다. */}
-        <div className="bubble verdict">
-          <span className={`risk-tag risk-tag-${result.riskLevel}`}>{riskLabel[result.riskLevel]}</span>
-          <span>{typeText ?? (result.riskLevel === "SAFE" ? "특이 사항을 찾지 못했습니다" : "확인이 필요한 문장")}</span>
-          {result.lowConfidence ? <span className="meta">판정 신뢰도 낮음</span> : null}
-        </div>
 
         {explanation?.suggestion ? (
           <div className="bubble suggestion-bubble">

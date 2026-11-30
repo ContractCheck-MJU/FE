@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { forgetAnalysis } from "../analysis/store.ts";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
@@ -7,6 +7,7 @@ import { useReadingClause } from "../analysis/useReadingClause.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
+import { BottomSheet } from "../components/BottomSheet.tsx";
 import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote } from "../components/Feedback.tsx";
@@ -16,6 +17,22 @@ import { RiskBadge } from "../components/RiskBadge.tsx";
 import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
 import { contractStatusLabel, contractTypeLabel, riskLabel } from "../labels.ts";
+
+const MOBILE_QUERY = "(max-width: 859px)";
+
+function subscribeMobile(callback: () => void) {
+  const media = window.matchMedia(MOBILE_QUERY);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function useIsMobile() {
+  return useSyncExternalStore(
+    subscribeMobile,
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  );
+}
 
 function busy(status?: ContractStatus) {
   return status === "UPLOADED" || status === "OCR" || status === "ANALYZING";
@@ -28,7 +45,10 @@ export function ContractPage() {
   const contractId = Number(params.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [confirming, setConfirming] = useState(false);
+  const [sheetClauseId, setSheetClauseId] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const contract = useQuery({
     queryKey: ["contract", contractId],
@@ -163,6 +183,7 @@ export function ContractPage() {
           {items.length === 0 ? <p className="muted">아직 나뉜 조항이 없습니다.</p> : null}
           {items.map((clause, index) => {
             const result = results.get(clause.clauseId);
+            const clauseTitle = clause.title || `조항 ${clause.no}`;
             return (
               <section
                 key={clause.clauseId}
@@ -171,17 +192,49 @@ export function ContractPage() {
               >
                 <h2>
                   <span className={result?.riskLevel === "HIGH" ? "clause-name hl" : "clause-name"}>
-                    {clause.title || `조항 ${clause.no}`}
+                    {clauseTitle}
                   </span>
                   {result ? <RiskBadge level={result.riskLevel} /> : null}
+                  {isMobile && result ? (
+                    <button
+                      type="button"
+                      className={`clause-sheet-trigger clause-sheet-trigger-${result.riskLevel}`}
+                      aria-label={`${clauseTitle} 세부 설명 보기`}
+                      onClick={() => {
+                        setSheetClauseId(clause.clauseId);
+                        setSheetOpen(true);
+                      }}
+                    >
+                      <Icon name="link" />
+                    </button>
+                  ) : null}
                 </h2>
                 <p className="body">{clause.text}</p>
-                {result ? <ClauseDetailCard clause={clause} result={result} /> : null}
+                {!isMobile && result ? <ClauseDetailCard clause={clause} result={result} /> : null}
               </section>
             );
           })}
         </article>
       </div>
+
+      {(() => {
+        const activeClause = sheetClauseId !== null
+          ? items.find((item) => item.clauseId === sheetClauseId) ?? null
+          : null;
+        const activeResult = activeClause ? results.get(activeClause.clauseId) ?? null : null;
+        return (
+          <BottomSheet
+            open={isMobile && sheetOpen && Boolean(activeClause && activeResult)}
+            title={activeClause ? activeClause.title || `조항 ${activeClause.no}` : ""}
+            badge={activeResult ? <RiskBadge level={activeResult.riskLevel} /> : null}
+            onClose={() => setSheetOpen(false)}
+          >
+            {activeClause && activeResult ? (
+              <ClauseDetailCard key={activeClause.clauseId} clause={activeClause} result={activeResult} inSheet />
+            ) : null}
+          </BottomSheet>
+        );
+      })()}
 
       <Dialog open={confirming} title="이 계약서를 삭제할까요?" onClose={() => setConfirming(false)}>
         <p className="muted">원본 파일과 조항이 삭제됩니다. 삭제한 뒤에는 되돌릴 수 없습니다.</p>
