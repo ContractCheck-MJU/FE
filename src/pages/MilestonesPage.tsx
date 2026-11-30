@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api/index.ts";
-import type { Milestone, MilestoneDates, MilestoneType } from "../api/types.ts";
+import type { CalendarHoliday, Milestone, MilestoneDates, MilestoneType } from "../api/types.ts";
 import { Dialog } from "../components/Dialog.tsx";
 import { Empty, ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
@@ -274,6 +274,19 @@ function Calendar({ marked }: { marked: Set<string> }) {
   const days = new Date(year, index + 1, 0).getDate();
   const move = (step: number) => setMonth(new Date(year, index + step, 1));
 
+  const holidaysQuery = useQuery({
+    queryKey: ["holidays", year, index + 1],
+    queryFn: () => api.holidays(year, index + 1),
+    staleTime: Infinity,
+  });
+  const monthHolidays = holidaysQuery.data?.items ?? [];
+  const holidaysByDate = new Map<string, CalendarHoliday[]>();
+  for (const item of monthHolidays) {
+    const existing = holidaysByDate.get(item.date);
+    if (existing) existing.push(item);
+    else holidaysByDate.set(item.date, [item]);
+  }
+
   return (
     <section className="card calendar">
       <div className="calendar-head">
@@ -288,28 +301,67 @@ function Calendar({ marked }: { marked: Set<string> }) {
         </button>
       </div>
       <div className="calendar-grid">
-        {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
-          <b key={day}>{day}</b>
+        {["일", "월", "화", "수", "목", "금", "토"].map((day, dayIndex) => (
+          <b key={day} className={dayIndex === 0 ? "calendar-sun" : undefined}>
+            {day}
+          </b>
         ))}
         {Array.from({ length: blanks }, (_, position) => (
           <span key={`blank-${position}`} />
         ))}
         {Array.from({ length: days }, (_, position) => {
-          const iso = toIsoDate(new Date(year, index, position + 1));
+          const dayNum = position + 1;
+          const iso = toIsoDate(new Date(year, index, dayNum));
           const hasEvent = marked.has(iso);
+          const dayHolidays = holidaysByDate.get(iso) ?? [];
+          const isPublicHoliday = dayHolidays.some((item) => item.holiday);
+          const isObservance = !isPublicHoliday && dayHolidays.length > 0;
+          const isSunday = (blanks + position) % 7 === 0;
+          const labelParts = [`${dayNum}일`];
+          if (dayHolidays.length > 0) labelParts.push(dayHolidays.map((item) => item.name).join(", "));
+          if (hasEvent) labelParts.push("계약 일정 있음");
+
           return (
-            <span key={iso} className={iso === today ? "today" : undefined}>
+            <span
+              key={iso}
+              title={dayHolidays.length > 0 ? dayHolidays.map((item) => item.name).join(" · ") : undefined}
+              className={[
+                iso === today ? "today" : "",
+                isPublicHoliday || isSunday ? "calendar-red" : "",
+                isObservance ? "calendar-observance" : "",
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined}
+            >
               {hasEvent ? (
-                <em className="hl" aria-label={`${position + 1}일, 일정 있음`}>
-                  {position + 1}
+                <em className="hl" aria-label={labelParts.join(", ")}>
+                  {dayNum}
                 </em>
               ) : (
-                position + 1
+                <span aria-label={dayHolidays.length > 0 ? labelParts.join(", ") : undefined}>{dayNum}</span>
               )}
+              {dayHolidays.length > 0 ? (
+                <i
+                  className={isPublicHoliday ? "calendar-dot calendar-dot-holiday" : "calendar-dot"}
+                  aria-hidden="true"
+                />
+              ) : null}
             </span>
           );
         })}
       </div>
+      {monthHolidays.length > 0 ? (
+        <ul className="calendar-holidays" aria-label={`${index + 1}월 공휴일 및 주요 기념일`}>
+          {monthHolidays.map((item) => (
+            <li key={`${item.date}-${item.name}`} className={item.holiday ? "is-holiday" : undefined}>
+              <span className="calendar-holiday-date">
+                {Number(item.date.slice(5, 7))}.{Number(item.date.slice(8, 10))}
+              </span>
+              <span>{item.name}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

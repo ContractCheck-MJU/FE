@@ -466,9 +466,25 @@ a.list-row:hover { background: var(--raised); }
 .calendar-head h2 { font-size: 16px; line-height: 24px; }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .calendar-grid b { padding: 4px 0; color: var(--text-3); font-size: 12px; font-weight: 400; }
-.calendar-grid span { display: grid; place-items: center; height: 36px; border-radius: 8px; }
+.calendar-grid b.calendar-sun { color: var(--high); }
+.calendar-grid > span { position: relative; display: grid; place-items: center; height: 36px; border-radius: 8px; }
 .calendar-grid em { padding: 0 4px; font-style: normal; font-weight: 600; }
 .calendar-grid .today { box-shadow: inset 0 0 0 1px var(--text); }
+.calendar-grid .calendar-red { color: var(--high); }
+.calendar-dot {
+  position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%;
+  background: var(--text-3);
+}
+.calendar-dot-holiday { background: var(--high); }
+.calendar-holidays {
+  display: flex; flex-wrap: wrap; gap: 6px 12px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: 12px; line-height: 18px; color: var(--text-2);
+}
+.calendar-holidays li { display: inline-flex; align-items: center; gap: 5px; }
+.calendar-holiday-date { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.calendar-holidays li.is-holiday { color: var(--high); }
+.calendar-holidays li.is-holiday .calendar-holiday-date { color: var(--high); }
 .event-swipe {
   position: relative; contain: content; border-top: 1px solid var(--line);
 }
