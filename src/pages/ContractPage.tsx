@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { buildClauseLabels } from "../analysis/clauseLabel.ts";
 import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
@@ -9,6 +9,7 @@ import { useReadingClause } from "../analysis/useReadingClause.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus } from "../api/types.ts";
 import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
+import { BottomSheet } from "../components/BottomSheet.tsx";
 import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
 import { ClausePopover } from "../components/ClausePopover.tsx";
 import { Dialog } from "../components/Dialog.tsx";
@@ -19,6 +20,22 @@ import { RiskBadge } from "../components/RiskBadge.tsx";
 import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
 import { contractStatusLabel, contractTypeLabel, riskLabel } from "../labels.ts";
+
+const MOBILE_QUERY = "(max-width: 859px)";
+
+function subscribeMobile(callback: () => void) {
+  const media = window.matchMedia(MOBILE_QUERY);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function useIsMobile() {
+  return useSyncExternalStore(
+    subscribeMobile,
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  );
+}
 
 function busy(status?: ContractStatus) {
   return status === "UPLOADED" || status === "OCR" || status === "ANALYZING";
@@ -31,6 +48,7 @@ export function ContractPage() {
   const contractId = Number(params.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [confirming, setConfirming] = useState(false);
   const [sheetClauseId, setSheetClauseId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -210,6 +228,7 @@ export function ContractPage() {
             <nav className="card toc" aria-label="조항 목차">
               {items.map((clause) => {
                 const label = clauseLabels.get(clause.clauseId);
+                const level = results.get(clause.clauseId)?.riskLevel;
                 return (
                   <button
                     key={clause.clauseId}
@@ -218,9 +237,7 @@ export function ContractPage() {
                     onClick={() => document.getElementById(clauseAnchor(clause.clauseId))?.scrollIntoView({ block: "center" })}
                   >
                     <span className="toc-label">{label?.title ?? (clause.title || `조항 ${clause.no}`)}</span>
-                    {results.has(clause.clauseId) ? (
-                      <span className="count">{riskLabel[results.get(clause.clauseId)!.riskLevel]}</span>
-                    ) : null}
+                    {level ? <span className={`count count-${level}`}>{riskLabel[level]}</span> : null}
                   </button>
                 );
               })}
@@ -243,7 +260,13 @@ export function ContractPage() {
                 id={clauseAnchor(clause.clauseId)}
               >
                 <h2>
-                  <span className={result?.riskLevel === "HIGH" ? "clause-name hl" : "clause-name"}>
+                  <span
+                    className={
+                      result?.riskLevel === "HIGH" || result?.riskLevel === "CAUTION"
+                        ? "clause-name hl"
+                        : "clause-name"
+                    }
+                  >
                     {clauseTitle}
                   </span>
                   {label?.isSpecial ? <span className="pill pill-special">특약</span> : null}
@@ -259,7 +282,7 @@ export function ContractPage() {
                       aria-label={`${clauseTitle} 세부 설명 보기`}
                       aria-expanded={isOpen}
                       onClick={() => {
-                        if (isOpen) {
+                        if (!isMobile && isOpen) {
                           closeOverlay();
                           return;
                         }
@@ -267,7 +290,7 @@ export function ContractPage() {
                         setSheetOpen(true);
                       }}
                     >
-                      <Icon name="link" />
+                      <Icon name="marker" />
                     </button>
                   ) : null}
                 </h2>
@@ -292,14 +315,24 @@ export function ContractPage() {
             <ClauseDetailCard key={activeClause.clauseId} clause={activeClause} result={activeResult} inSheet />
           ) : null;
         return (
-          <ClausePopover
-            open={sheetOpen && Boolean(activeClause && activeResult)}
-            title={activeTitle}
-            badge={activeBadge}
-            onClose={closeOverlay}
-          >
-            {detailNode}
-          </ClausePopover>
+          <>
+            <BottomSheet
+              open={isMobile && sheetOpen && Boolean(activeClause && activeResult)}
+              title={activeTitle}
+              badge={activeBadge}
+              onClose={closeOverlay}
+            >
+              {detailNode}
+            </BottomSheet>
+            <ClausePopover
+              open={!isMobile && sheetOpen && Boolean(activeClause && activeResult)}
+              title={activeTitle}
+              badge={activeBadge}
+              onClose={closeOverlay}
+            >
+              {detailNode}
+            </ClausePopover>
+          </>
         );
       })()}
 
