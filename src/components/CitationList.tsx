@@ -13,7 +13,9 @@ export function CitationList({ citations }: { citations: Citation[] }) {
             <span className="pill">{citationLabel[citation.type]}</span>
             <span className="citation-title">{citation.title}</span>
             {/* 법령 제목에는 조문 번호가 이미 들어 있다 */}
-            {citation.ref && !citation.title.includes(citation.ref) ? <span className="meta">{citation.ref}</span> : null}
+            {citation.ref && !citation.title.includes(citation.ref) ? (
+              <span className="meta citation-ref">{citation.ref}</span>
+            ) : null}
           </summary>
           <div className="citation-body">
             <p className="citation-text">{citation.text ?? "본문을 불러오지 못했습니다."}</p>
