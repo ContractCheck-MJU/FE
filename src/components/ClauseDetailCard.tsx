@@ -85,7 +85,7 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
           <p className="bubble clause-explain-text">{explanation.text}</p>
         ) : null}
 
-        {explanation?.suggestion ? (
+        {result.riskLevel !== "SAFE" && explanation?.suggestion ? (
           <div className="bubble suggestion-bubble">
             <p className="eyebrow">수정 제안</p>
             <p>{explanation.suggestion}</p>
@@ -107,7 +107,9 @@ export function ClauseDetailCard({ clause, result, inSheet = false }: Props) {
                 ? "저장된 설명을 불러오는 중…"
                 : explanation
                   ? "다시 설명"
-                  : "쉬운말 설명·수정 제안 보기"}
+                  : result.riskLevel === "SAFE"
+                    ? "쉬운말 설명 보기"
+                    : "쉬운말 설명·수정 제안 보기"}
           </button>
           {usedUp ? <span className="meta">이 조항은 더 이상 다시 설명할 수 없습니다.</span> : null}
         </div>
