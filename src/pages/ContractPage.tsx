@@ -49,6 +49,7 @@ export function ContractPage() {
   const [confirming, setConfirming] = useState(false);
   const [sheetClauseId, setSheetClauseId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [lastActive, setLastActive] = useState<ContractStatus | null>(null);
 
   const contract = useQuery({
     queryKey: ["contract", contractId],
@@ -71,6 +72,7 @@ export function ContractPage() {
 
   useEffect(() => {
     if (!current) return;
+    if (current !== "FAILED") setLastActive(current);
     void queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
     void queryClient.invalidateQueries({ queryKey: ["clauses", contractId] });
   }, [current, contractId, queryClient]);
@@ -81,6 +83,14 @@ export function ContractPage() {
       forgetAnalysis(contractId);
       await queryClient.invalidateQueries({ queryKey: ["contracts"] });
       navigate("/contracts");
+    },
+  });
+  const retryUpload = useMutation({
+    mutationFn: () => api.deleteContract(contractId),
+    onSuccess: async () => {
+      forgetAnalysis(contractId);
+      await queryClient.invalidateQueries({ queryKey: ["contracts"] });
+      navigate("/contracts/new", { replace: true });
     },
   });
   const openFile = useMutation({
@@ -94,7 +104,16 @@ export function ContractPage() {
   const analysis = useAnalysis(contractId);
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
   const split = current === "SPLIT" || current === "ANALYZING" || current === "ANALYZED";
+  const analysisFailed = split && analysis.status === "FAILED";
   const shown = current ? statusWithAnalysis(current, analysis.status) : undefined;
+  const stepStatus = analysisFailed ? "FAILED" : shown;
+  const failedStep: ContractStatus = analysisFailed
+    ? "ANALYZING"
+    : lastActive === "ANALYZING" || items.length > 0
+      ? "ANALYZING"
+      : detail?.maskedText?.trim()
+        ? "SPLIT"
+        : "OCR";
   const reading = useReadingClause(split && analysis.status === "ANALYZING", items.length);
   const results = new Map(
     (analysis.status === "DONE" ? analysis.data?.clauses : undefined)?.map((item) => [item.clauseId, item]),
@@ -136,17 +155,33 @@ export function ContractPage() {
         </div>
       </div>
       <ErrorNote error={contract.error ?? status.error ?? openFile.error ?? clauses.error} />
-      {shown ? <ProcessSteps status={shown} /> : null}
+      {stepStatus ? <ProcessSteps status={stepStatus} failedStep={failedStep} /> : null}
       {busy(current) && !split && status.data ? (
         <div className="bar" role="progressbar" aria-label="처리율" aria-valuenow={status.data.progress}>
           <i style={{ width: `${status.data.progress}%` }} />
         </div>
       ) : null}
       {current === "FAILED" ? (
-        <p className="error">{status.data?.errorMessage ?? detail?.errorMessage ?? "처리에 실패했습니다."}</p>
-      ) : null}
-
-      <div className="reader">
+        <section className="card stack failed-card">
+          <p className="error">{status.data?.errorMessage ?? detail?.errorMessage ?? "처리에 실패했습니다."}</p>
+          <p className="muted">이 파일은 처리에 실패해 분석을 진행할 수 없습니다. 삭제한 뒤 다시 올려 주세요.</p>
+          <ErrorNote error={retryUpload.error} />
+          <div className="actions">
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={retryUpload.isPending}
+              onClick={() => retryUpload.mutate()}
+            >
+              {retryUpload.isPending ? "삭제하는 중…" : "삭제하고 다시 올리기"}
+            </button>
+            <Link className="btn" to="/contracts">
+              내 계약서로
+            </Link>
+          </div>
+        </section>
+      ) : (
+        <div className="reader">
         <aside className="reader-panel">
           {split ? (
             <AnalysisPanel
@@ -216,6 +251,7 @@ export function ContractPage() {
           })}
         </article>
       </div>
+      )}
 
       {(() => {
         const activeClause = sheetClauseId !== null

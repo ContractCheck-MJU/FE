@@ -26,10 +26,12 @@ const runningStep: Partial<Record<StepStatus, ContractStatus>> = {
   ANALYZING: "ANALYZING",
 };
 
-export function ProcessSteps({ status }: { status: StepStatus }) {
+export function ProcessSteps({ status, failedStep = "OCR" }: { status: StepStatus; failedStep?: ContractStatus }) {
   const list = useRef<HTMLOListElement>(null);
-  const running = steps.findIndex((step) => step.status === runningStep[status]);
-  const index = running >= 0 ? running : steps.findIndex((step) => step.status === status);
+  const failed = status === "FAILED";
+  const failedIndex = failed ? Math.max(0, steps.findIndex((step) => step.status === failedStep)) : -1;
+  const running = failed ? -1 : steps.findIndex((step) => step.status === runningStep[status]);
+  const index = failed ? failedIndex : running >= 0 ? running : steps.findIndex((step) => step.status === status);
 
   // 화면에 처음 나타날 때만 이어지는 모습을 보여 준다.
   useEffect(() => {
@@ -39,26 +41,30 @@ export function ProcessSteps({ status }: { status: StepStatus }) {
   return (
     <ol ref={list} className="steps" aria-label="처리 단계">
       {steps.map((step, position) => {
-        const state = position === running ? "running" : position <= index ? "done" : undefined;
+        const state = failed
+          ? position < failedIndex
+            ? "done"
+            : position === failedIndex
+              ? "failed"
+              : undefined
+          : position === running
+            ? "running"
+            : position <= index
+              ? "done"
+              : undefined;
         return (
           <li key={step.status} className={state} aria-current={position === index ? "step" : undefined}>
             <span
               className="dot"
-              role={state === "running" ? "img" : undefined}
-              aria-label={state === "running" ? "진행 중" : undefined}
+              role={state === "running" || state === "failed" ? "img" : undefined}
+              aria-label={state === "running" ? "진행 중" : state === "failed" ? "실패" : undefined}
             >
-              {state === "done" ? <Icon name="check" /> : null}
+              {state === "done" ? <Icon name="check" /> : state === "failed" ? "!" : null}
             </span>
             {step.label}
           </li>
         );
       })}
-      {status === "FAILED" ? (
-        <li className="failed" aria-current="step">
-          <span className="dot">!</span>
-          실패
-        </li>
-      ) : null}
     </ol>
   );
 }
