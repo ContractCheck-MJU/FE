@@ -5,6 +5,7 @@ import { api, ApiError } from "../api/index.ts";
 import type { Payment } from "../api/types.ts";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
+import { pageError } from "../errors.ts";
 import { formatDate, formatWon } from "../format.ts";
 import { ledgerLabel, paymentLabel } from "../labels.ts";
 import { canUseToss, requestTossPayment } from "../payments/toss.ts";
@@ -12,8 +13,8 @@ import { canUseToss, requestTossPayment } from "../payments/toss.ts";
 export function BillingPage() {
   const [params, setParams] = useSearchParams();
   const showLedger = params.get("tab") === "use";
-  const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
-  const products = useQuery({ queryKey: ["products"], queryFn: () => api.products() });
+  const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits(), throwOnError: pageError });
+  const products = useQuery({ queryKey: ["products"], queryFn: () => api.products(), throwOnError: pageError });
   const order = useMutation({
     mutationFn: (productId: number) => api.createOrder(productId),
     onSuccess: async (created) => {
@@ -162,7 +163,7 @@ function Payments() {
 }
 
 function Ledger() {
-  const ledger = useQuery({ queryKey: ["ledger"], queryFn: () => api.ledger() });
+  const ledger = useQuery({ queryKey: ["ledger"], queryFn: () => api.ledger(), throwOnError: pageError });
   return (
     <>
       <ErrorNote error={ledger.error} />

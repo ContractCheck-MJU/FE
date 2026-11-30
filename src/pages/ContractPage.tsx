@@ -1,14 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api } from "../api/index.ts";
+import { forgetAnalysis } from "../analysis/store.ts";
+import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
+import { useReadingClause } from "../analysis/useReadingClause.ts";
+import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus } from "../api/types.ts";
+import { AnalysisPanel } from "../components/AnalysisPanel.tsx";
+import { ClauseDetailCard } from "../components/ClauseDetailCard.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { ProcessSteps } from "../components/ProcessSteps.tsx";
+import { RiskBadge } from "../components/RiskBadge.tsx";
+import { pageError } from "../errors.ts";
 import { formatDate } from "../format.ts";
-import { contractStatusLabel, contractTypeLabel } from "../labels.ts";
+import { contractStatusLabel, contractTypeLabel, riskLabel } from "../labels.ts";
 
 function busy(status?: ContractStatus) {
   return status === "UPLOADED" || status === "OCR" || status === "ANALYZING";
@@ -27,6 +34,7 @@ export function ContractPage() {
     queryKey: ["contract", contractId],
     queryFn: () => api.getContract(contractId),
     enabled: Number.isFinite(contractId),
+    throwOnError: pageError,
   });
   const status = useQuery({
     queryKey: ["contract-status", contractId],
@@ -50,6 +58,7 @@ export function ContractPage() {
   const remove = useMutation({
     mutationFn: () => api.deleteContract(contractId),
     onSuccess: async () => {
+      forgetAnalysis(contractId);
       await queryClient.invalidateQueries({ queryKey: ["contracts"] });
       navigate("/contracts");
     },
@@ -61,6 +70,25 @@ export function ContractPage() {
 
   const detail = contract.data;
   const items = clauses.data?.items ?? [];
+
+  const analysis = useAnalysis(contractId);
+  const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
+  const split = current === "SPLIT" || current === "ANALYZING" || current === "ANALYZED";
+  const shown = current ? statusWithAnalysis(current, analysis.status) : undefined;
+  const reading = useReadingClause(split && analysis.status === "ANALYZING", items.length);
+  const results = new Map(
+    (analysis.status === "DONE" ? analysis.data?.clauses : undefined)?.map((item) => [item.clauseId, item]),
+  );
+
+  // 분석이 끝나면 이용권이 바뀔 수 있다(실패하면 돌아온다).
+  useEffect(() => {
+    if (analysis.status === "DONE" || analysis.status === "FAILED") {
+      void queryClient.invalidateQueries({ queryKey: ["credits"] });
+    }
+  }, [analysis.status, queryClient]);
+
+  // /contracts/abc처럼 번호가 아닌 주소는 서버에 묻지 않고 404 화면으로 보낸다.
+  if (!Number.isInteger(contractId)) throw new ApiError(404, "CONTRACT_NOT_FOUND", "계약서를 찾을 수 없습니다.");
 
   return (
     <>
@@ -75,7 +103,7 @@ export function ContractPage() {
             {detail
               ? `${contractTypeLabel[detail.contractType]} · ${formatDate(detail.createdAt)} · 조항 ${items.length}개 · `
               : ""}
-            {current ? contractStatusLabel[current] : "상태를 확인하고 있습니다."}
+            {shown ? contractStatusLabel[shown] : "상태를 확인하고 있습니다."}
           </p>
         </div>
         <div className="actions">
@@ -88,8 +116,8 @@ export function ContractPage() {
         </div>
       </div>
       <ErrorNote error={contract.error ?? status.error ?? openFile.error ?? clauses.error} />
-      {current ? <ProcessSteps status={current} /> : null}
-      {busy(current) && status.data ? (
+      {shown ? <ProcessSteps status={shown} /> : null}
+      {busy(current) && !split && status.data ? (
         <div className="bar" role="progressbar" aria-label="처리율" aria-valuenow={status.data.progress}>
           <i style={{ width: `${status.data.progress}%` }} />
         </div>
@@ -100,7 +128,18 @@ export function ContractPage() {
 
       <div className="reader">
         <aside className="reader-panel">
-          <p className="note">위험 등급과 쉬운말 설명은 모델이 연결된 뒤에 엽니다. 지금은 올린 계약서와 조항 문장만 봅니다.</p>
+          {split ? (
+            <AnalysisPanel
+              status={analysis.status}
+              data={analysis.data}
+              startedAt={analysis.startedAt}
+              clauseCount={items.length}
+              remaining={credits.data ? credits.data.freeRemaining + credits.data.paidRemaining : undefined}
+              starting={analysis.start.isPending}
+              error={analysis.error}
+              onStart={() => analysis.start.mutate()}
+            />
+          ) : null}
           {items.length > 0 ? (
             <nav className="card toc" aria-label="조항 목차">
               {items.map((clause) => (
@@ -111,6 +150,9 @@ export function ContractPage() {
                   onClick={() => document.getElementById(clauseAnchor(clause.clauseId))?.scrollIntoView({ block: "center" })}
                 >
                   {clause.title}
+                  {results.has(clause.clauseId) ? (
+                    <span className="count">{riskLabel[results.get(clause.clauseId)!.riskLevel]}</span>
+                  ) : null}
                 </button>
               ))}
             </nav>
@@ -119,12 +161,25 @@ export function ContractPage() {
         <article className="sheet document">
           <p className="doc-title">{detail?.title ?? "계약서"}</p>
           {items.length === 0 ? <p className="muted">아직 나뉜 조항이 없습니다.</p> : null}
-          {items.map((clause) => (
-            <section key={clause.clauseId} className="article" id={clauseAnchor(clause.clauseId)}>
-              <h2>{clause.title}</h2>
-              <p className="body">{clause.text}</p>
-            </section>
-          ))}
+          {items.map((clause, index) => {
+            const result = results.get(clause.clauseId);
+            return (
+              <section
+                key={clause.clauseId}
+                className={index === reading ? "article reading" : "article"}
+                id={clauseAnchor(clause.clauseId)}
+              >
+                <h2>
+                  <span className={result?.riskLevel === "HIGH" ? "clause-name hl" : "clause-name"}>
+                    {clause.title || `조항 ${clause.no}`}
+                  </span>
+                  {result ? <RiskBadge level={result.riskLevel} /> : null}
+                </h2>
+                <p className="body">{clause.text}</p>
+                {result ? <ClauseDetailCard clause={clause} result={result} /> : null}
+              </section>
+            );
+          })}
         </article>
       </div>
 

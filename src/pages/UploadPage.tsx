@@ -5,6 +5,7 @@ import { api } from "../api/index.ts";
 import type { ContractType } from "../api/types.ts";
 import { Art } from "../components/Art.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
+import { ProcessSteps } from "../components/ProcessSteps.tsx";
 import { contractTypeLabel } from "../labels.ts";
 import { drawMark } from "../motion/highlight.ts";
 
@@ -119,6 +120,7 @@ export function UploadPage() {
         </p>
       ) : null}
       <ErrorNote error={credits.error} />
+      {upload.isPending ? <ProcessSteps status="UPLOADING" /> : null}
       <form className="upload" onSubmit={onSubmit}>
         <label
           className={dragging ? "drop dragging" : "drop"}
@@ -163,7 +165,7 @@ export function UploadPage() {
               ))}
             </div>
           </div>
-          <p className="note">지금은 계약서를 보관하고 조항을 나눕니다. 위험 분석은 모델 연결 후에 엽니다.</p>
+          <p className="note">올리면 계약서를 조항으로 나눕니다. 위험 분석은 조항을 확인한 뒤 계약서 화면에서 시작합니다.</p>
           {localError ? (
             <p className="error" role="alert">
               {localError}

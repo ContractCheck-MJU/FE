@@ -146,6 +146,11 @@ textarea { min-height: 112px; resize: vertical; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 24px; text-align: center; }
 .empty .btn { margin-top: 8px; }
 
+/* ── 전체 오류 화면 ── 없는 주소, 화면 오류, 서버 연결 실패 */
+.fault { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: auto; padding: 48px 24px; text-align: center; }
+.fault .muted { max-width: 26rem; }
+.fault .actions { justify-content: center; margin-top: 8px; }
+
 table { width: 100%; border-collapse: collapse; }
 th, td { height: 44px; padding: 0 20px; text-align: left; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 th { height: 40px; border-top: 0; color: var(--text-3); font-size: 12px; font-weight: 400; }
@@ -188,6 +193,8 @@ th.amount, td.amount { text-align: right; }
 .site-links { display: none; }
 .site-links a, .site-links button { color: var(--text-2); text-decoration: none; }
 .site-links.open { position: absolute; top: 56px; right: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(31, 27, 22, 0.08); }
+/* 접은 메뉴: 로그아웃은 이동 메뉴와 선으로 나눈다 */
+.site-links.open button { align-self: stretch; padding-top: 16px; border-top: 1px solid var(--line); }
 .site-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .site-actions .text-btn { margin-right: 8px; }
 .site-actions .wide-only { display: none; }
@@ -213,11 +220,36 @@ th.amount, td.amount { text-align: right; }
 .score-bubble { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 16px; border-radius: 16px; }
 .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
 .risk-tag { padding: 2px 12px; border-radius: 999px; background: #f4cfc8; color: #7f1d1d; font-size: 14px; line-height: 20px; }
+.risk-tag-HIGH { background: #f4cfc8; color: #7f1d1d; }
+.risk-tag-CAUTION { background: #fae7be; color: #7a4f00; }
+.risk-tag-SAFE { background: #d6efe4; color: #0f5c44; }
 /* 링 차트는 상자의 오른쪽 끝, 설명 글은 왼쪽 */
 .ring { display: block; width: 64px; height: 64px; flex: none; fill: none; stroke-width: 12; }
 .ring-track { stroke: var(--line-strong); }
 .ring-value { stroke: #d92d20; }
 .ring text { fill: var(--text); font-size: 28px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.ring-CAUTION .ring-value { stroke: var(--warn); }
+.ring-SAFE .ring-value { stroke: var(--safe); }
+
+/* 계약서 상세 화면의 조항별 세부 분석 말풍선 */
+.clause-detail-toggle { margin-top: 8px; }
+.clause-chat { margin-top: 16px; }
+.clause-thread-head { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 8px; }
+.avatar-SAFE { background: var(--raised); color: var(--text-2); }
+.clause-explain-text { white-space: pre-wrap; line-height: 24px; }
+.suggestion-bubble { align-self: stretch; display: flex; flex-direction: column; gap: 4px; background: #fffbe6; border: 1px solid rgba(201, 133, 0, 0.2); }
+.suggestion-bubble p:last-child { white-space: pre-wrap; line-height: 22px; }
+.clause-citations { display: flex; flex-direction: column; align-self: stretch; gap: 8px; }
+.citation { border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.citation summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.citation summary::-webkit-details-marker { display: none; }
+/* 접힘·펼침 표시 */
+.citation summary::after { content: "+"; margin-left: auto; color: var(--text-3); font-size: 16px; line-height: 20px; }
+.citation[open] summary::after { content: "−"; }
+.citation-title { flex: 1 1 160px; min-width: 0; font-weight: 500; }
+.citation-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+.citation-text { max-height: 320px; overflow: auto; white-space: pre-wrap; line-height: 22px; }
+.clause-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .band { padding: 80px 0; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
 .band h2 { font-size: 28px; line-height: 40px; }
@@ -270,6 +302,16 @@ a.list-row:hover { background: var(--raised); }
 .next-deadline .btn { margin-left: auto; }
 .figure { font-size: 32px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
+/* 목록의 상태 표시: 대기(점이 든 원), 진행 중(도는 원), 완료(체크), 실패(×) */
+.status { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; white-space: nowrap; }
+.status i { display: grid; place-items: center; width: 14px; height: 14px; flex: none; border-radius: 50%; font-style: normal; color: #fff; }
+.status-ready i { border: 2px solid var(--text-3); background: radial-gradient(circle, var(--text-3) 0 2px, transparent 2.5px); }
+.status-running i { border: 2px solid var(--line-strong); border-top-color: var(--warn); border-right-color: var(--warn); animation: spin 900ms linear infinite; }
+.status-done i { background: var(--safe); }
+.status-done .icon { width: 10px; height: 10px; stroke-width: 3; }
+.status-failed i { background: var(--high); }
+.status-failed i::before { content: "×"; font-size: 13px; line-height: 14px; font-weight: 700; }
+
 /* ── 업로드 ── */
 .upload { display: grid; align-items: start; gap: 24px; }
 .drop {
@@ -298,7 +340,9 @@ a.list-row:hover { background: var(--raised); }
 .steps li.done::before, .steps li.running::before { background: var(--text); }
 .steps li.done .dot { background: var(--text); border-color: var(--text); color: #fff; }
 .steps li.running { color: var(--text); font-weight: 600; }
-.steps li.running .dot { border: 2px solid var(--text); }
+/* 진행 중인 단계: 원의 위쪽 호가 돈다 */
+.steps li.running .dot { border: 3px solid var(--line-strong); border-top-color: var(--text); animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
 .steps li.failed { color: var(--high); font-weight: 600; }
 .steps li.failed .dot { background: var(--high); border-color: var(--high); color: #fff; }
 .reader { display: grid; align-items: start; gap: 24px; }
@@ -309,6 +353,24 @@ a.list-row:hover { background: var(--raised); }
 .document h2 { font-size: 16px; line-height: 24px; }
 .document .body { margin-top: 4px; font-size: 16px; line-height: 32px; white-space: pre-wrap; }
 .document .muted { padding-top: 24px; }
+.document h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ── 위험 분석 ── */
+.analysis { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.analysis > .between, .analysis > .bar, .analysis > .error { align-self: stretch; }
+.analysis h2 { font-size: 16px; line-height: 24px; }
+.analysis a { color: var(--text); }
+/* 분석 완료: 종합 점수 링. 나타날 때 한 번 채워진다 */
+.total-score { display: flex; flex-direction: column; align-self: center; align-items: center; gap: 8px; }
+.total-score .ring { width: 128px; height: 128px; }
+.total-score .ring-value { animation: fill-ring 700ms var(--ease); }
+@keyframes fill-ring { from { stroke-dasharray: 0 100; } }
+/* 진행률을 모를 때: 짧은 막대가 왼쪽에서 오른쪽으로 되풀이해 지나간다 */
+.waiting-bar i { width: 40%; border-radius: 4px; animation: pass 1400ms var(--ease) infinite; }
+@keyframes pass { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* 분석 중에는 형광펜이 조항 제목을 차례로 긋는다. 길이는 useReadingClause의 STEP_MS와 같다 */
+.article.reading .clause-name { background: linear-gradient(transparent 52%, var(--mark) 52% 92%, transparent 92%) no-repeat 0 0 / 100% 100%; animation: read 900ms var(--ease); }
+@keyframes read { from { background-size: 0% 100%; } 60% { background-size: 100% 100%; } }
 
 /* ── 일정 ── */
 .schedule { display: grid; align-items: start; gap: 24px; }
@@ -383,7 +445,7 @@ a.list-row:hover { background: var(--raised); }
   .mobile-top, .tabbar { display: none; }
   .page { padding: 32px 32px 64px; }
 
-  .contract-row { grid-template-columns: minmax(0, 1fr) 64px 104px 104px; }
+  .contract-row { grid-template-columns: minmax(0, 1fr) 64px 104px 128px; }
   .contract-row .wide-only { display: block; }
   .contract-row .narrow-only { display: none; }
   .list-head { display: grid; min-height: 40px; padding-block: 8px; color: var(--text-3); font-size: 12px; }
@@ -411,4 +473,8 @@ a.list-row:hover { background: var(--raised); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* 멈춘 막대는 40%만큼 진행된 것으로 읽힌다. 단계의 도는 원과 경과 시간만 남긴다 */
+  .waiting-bar { display: none; }
+  /* 진행 중 표시는 멈추면 고장처럼 보여, 작고 느리게는 계속 돌린다 */
+  .steps li.running .dot, .status-running i { animation: spin 1800ms linear infinite !important; }
 }

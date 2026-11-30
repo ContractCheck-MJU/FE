@@ -6,9 +6,11 @@ import type { AuthMe } from "../api/types.ts";
 type AuthValue = {
   user: AuthMe | null;
   loading: boolean;
+  /** 로그인 여부를 확인하지 못한 이유(서버 연결 실패·서버 오류). 로그아웃 상태(401)는 오류가 아니다. */
+  error: unknown;
 };
 
-const AuthContext = createContext<AuthValue>({ user: null, loading: true });
+const AuthContext = createContext<AuthValue>({ user: null, loading: true, error: null });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useQuery({
@@ -25,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = {
     user: me.data ?? null,
     loading: me.isLoading && !loggedOut,
+    error: loggedOut ? null : me.error,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
