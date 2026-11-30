@@ -1,12 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import type { ExtractedContractDates } from "../analysis/extractDates.ts";
 import type { Analysis, AnalysisStatus } from "../api/types.ts";
+import { formatDate } from "../format.ts";
 import { riskLabel } from "../labels.ts";
 import { ErrorNote } from "./Feedback.tsx";
+import { Icon } from "./Icons.tsx";
 import { ScoreRing } from "./ScoreRing.tsx";
 
 /** 이 시간이 지나도 끝나지 않으면 기다려도 된다고 알린다(초). */
 const SLOW_AFTER = 30;
+
+const extractedDateLabels: Array<{ key: keyof Pick<ExtractedContractDates, "contractDate" | "balanceDate" | "moveInDate" | "endDate">; label: string }> = [
+  { key: "contractDate", label: "계약일" },
+  { key: "balanceDate", label: "잔금일" },
+  { key: "moveInDate", label: "입주일" },
+  { key: "endDate", label: "만기일" },
+];
 
 type Props = {
   status: AnalysisStatus | null;
@@ -18,9 +28,24 @@ type Props = {
   starting: boolean;
   error: unknown;
   onStart: () => void;
+  extractedDates?: ExtractedContractDates;
+  milestonesSaved?: boolean;
+  onRegisterMilestones?: () => void;
 };
 
-export function AnalysisPanel({ status, data, startedAt, clauseCount, remaining, starting, error, onStart }: Props) {
+export function AnalysisPanel({
+  status,
+  data,
+  startedAt,
+  clauseCount,
+  remaining,
+  starting,
+  error,
+  onStart,
+  extractedDates,
+  milestonesSaved,
+  onRegisterMilestones,
+}: Props) {
   const startButton = (label: string) =>
     remaining === 0 ? (
       <p className="muted">
@@ -50,7 +75,14 @@ export function AnalysisPanel({ status, data, startedAt, clauseCount, remaining,
         </>
       ) : null}
       {status === "ANALYZING" ? <Analyzing startedAt={startedAt} clauseCount={clauseCount} /> : null}
-      {status === "DONE" && data ? <Result data={data} /> : null}
+      {status === "DONE" && data ? (
+        <Result
+          data={data}
+          extractedDates={extractedDates}
+          milestonesSaved={milestonesSaved}
+          onRegisterMilestones={onRegisterMilestones}
+        />
+      ) : null}
       {status === "FAILED" ? (
         <>
           <h2>분석에 실패했습니다</h2>
@@ -98,7 +130,17 @@ function Analyzing({ startedAt, clauseCount }: { startedAt: number | null; claus
   );
 }
 
-function Result({ data }: { data: Analysis }) {
+function Result({
+  data,
+  extractedDates,
+  milestonesSaved,
+  onRegisterMilestones,
+}: {
+  data: Analysis;
+  extractedDates?: ExtractedContractDates;
+  milestonesSaved?: boolean;
+  onRegisterMilestones?: () => void;
+}) {
   const counts = {
     HIGH: data.clauses.filter((clause) => clause.riskLevel === "HIGH").length,
     CAUTION: data.clauses.filter((clause) => clause.riskLevel === "CAUTION").length,
@@ -115,6 +157,10 @@ function Result({ data }: { data: Analysis }) {
         : counts.HIGH > 0 && score === null
           ? "HIGH"
           : "CAUTION";
+
+  const foundRows = extractedDates
+    ? extractedDateLabels.filter(({ key }) => Boolean(extractedDates[key]))
+    : [];
 
   return (
     <>
@@ -143,6 +189,41 @@ function Result({ data }: { data: Analysis }) {
         ))}
       </ul>
       <p className="meta analysis-note">점수가 높을수록 안전한 계약서입니다. 모델이 판정한 참고용 결과입니다.</p>
+      {onRegisterMilestones ? (
+        <div className="extracted-dates">
+          <div className="between">
+            <span className="eyebrow">계약 주요 일정</span>
+            {foundRows.length > 0 ? <span className="meta">{foundRows.length}건 자동 추출</span> : null}
+          </div>
+          {foundRows.length > 0 ? (
+            <dl className="extracted-date-list">
+              {foundRows.map(({ key, label }) => (
+                <div key={key} className="extracted-date-row">
+                  <dt>{label}</dt>
+                  <dd>{formatDate(extractedDates![key])}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="meta">계약서에서 날짜를 찾지 못했습니다. 직접 입력해 일정에 추가할 수 있습니다.</p>
+          )}
+          {milestonesSaved ? (
+            <div className="extracted-date-actions">
+              <Link className="btn btn-primary" to="/milestones">
+                일정 보기
+              </Link>
+              <button className="btn" type="button" onClick={onRegisterMilestones}>
+                다시 편집
+              </button>
+            </div>
+          ) : (
+            <button className="btn" type="button" onClick={onRegisterMilestones}>
+              <Icon name="calendar" />
+              일정에 추가
+            </button>
+          )}
+        </div>
+      ) : null}
     </>
   );
 }

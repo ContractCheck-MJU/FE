@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { extractContractDates, registerContractMilestones } from "../analysis/extractDates.ts";
 import { api } from "../api/index.ts";
 import type { CalendarHoliday, Milestone, MilestoneDates, MilestoneType } from "../api/types.ts";
 import { Dialog } from "../components/Dialog.tsx";
@@ -9,8 +10,6 @@ import { downloadText } from "../download.ts";
 import { pageError } from "../errors.ts";
 import { daysUntil, dday, formatDate, toIsoDate } from "../format.ts";
 import { milestoneLabel } from "../labels.ts";
-
-const emptyDates: MilestoneDates = { contractDate: "", balanceDate: "", moveInDate: "", endDate: "" };
 
 const dateFields: { key: keyof MilestoneDates; label: string }[] = [
   { key: "contractDate", label: "계약일" },
@@ -444,9 +443,39 @@ function GenerateForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const contracts = useQuery({ queryKey: ["contracts"], queryFn: () => api.listContracts() });
   const [contractId, setContractId] = useState(0);
-  const [dates, setDates] = useState<MilestoneDates>(emptyDates);
+  const [overrides, setOverrides] = useState<{ contractId: number; values: Partial<MilestoneDates> }>({
+    contractId: 0,
+    values: {},
+  });
+  const detail = useQuery({
+    queryKey: ["contract", contractId],
+    queryFn: () => api.getContract(contractId),
+    enabled: contractId > 0,
+  });
+  const clauses = useQuery({
+    queryKey: ["clauses", contractId],
+    queryFn: () => api.clauses(contractId),
+    enabled: contractId > 0,
+  });
+  const extracted = useMemo(
+    () =>
+      contractId > 0 && (detail.data || clauses.data)
+        ? extractContractDates({ maskedText: detail.data?.maskedText, clauses: clauses.data?.items })
+        : null,
+    [contractId, detail.data, clauses.data],
+  );
+  const currentOverrides = overrides.contractId === contractId ? overrides.values : {};
+  const dates: MilestoneDates = {
+    contractDate: currentOverrides.contractDate ?? extracted?.contractDate ?? "",
+    balanceDate: currentOverrides.balanceDate ?? extracted?.balanceDate ?? "",
+    moveInDate: currentOverrides.moveInDate ?? extracted?.moveInDate ?? "",
+    endDate: currentOverrides.endDate ?? extracted?.endDate ?? "",
+  };
+  const hasAnyDate = Boolean(dates.contractDate || dates.balanceDate || dates.moveInDate || dates.endDate);
+  const hasAllDates = Boolean(dates.contractDate && dates.balanceDate && dates.moveInDate && dates.endDate);
+
   const generate = useMutation({
-    mutationFn: () => api.generateMilestones(contractId, dates),
+    mutationFn: () => registerContractMilestones(contractId, dates),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["milestones"] });
       onDone();
@@ -474,11 +503,28 @@ function GenerateForm({ onDone }: { onDone: () => void }) {
           ))}
         </select>
       </Field>
+      {contractId > 0 && extracted?.hasAny ? (
+        <p className="note">계약서에서 날짜 {extracted.foundCount}건을 자동으로 채웠습니다. 필요하면 수정해 주세요.</p>
+      ) : null}
       {dateFields.map(({ key, label }) => (
         <Field key={key} label={label}>
-          <input type="date" value={dates[key]} onChange={(event) => setDates({ ...dates, [key]: event.target.value })} />
+          <input
+            type="date"
+            value={dates[key]}
+            onChange={(event) =>
+              setOverrides({
+                contractId,
+                values: { ...currentOverrides, [key]: event.target.value },
+              })
+            }
+          />
         </Field>
       ))}
+      <p className="meta">
+        {hasAllDates
+          ? "네 날짜가 모두 입력되어 갱신 거절 통지 마감까지 함께 등록됩니다."
+          : "계약일 등 입력된 날짜만 먼저 등록할 수도 있습니다."}
+      </p>
       <ErrorNote error={contracts.error ?? generate.error ?? ics.error} />
       <div className="dialog-actions">
         <button
@@ -492,7 +538,7 @@ function GenerateForm({ onDone }: { onDone: () => void }) {
         <button className="btn" type="button" onClick={onDone}>
           닫기
         </button>
-        <button className="btn btn-primary" type="submit" disabled={!contractId || generate.isPending}>
+        <button className="btn btn-primary" type="submit" disabled={!contractId || !hasAnyDate || generate.isPending}>
           일정 생성
         </button>
       </div>

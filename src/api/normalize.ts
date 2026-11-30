@@ -156,7 +156,11 @@ export function normalizeAnalysis(value: unknown): Analysis {
 
 export function normalizeMilestone(value: unknown): Milestone {
   const raw = record(value);
-  const days = Array.isArray(raw.remindDays) ? raw.remindDays.map((day) => Number(day)) : [30, 7, 1];
+  const days = Array.isArray(raw.remindDays)
+    ? raw.remindDays.map((day) => Number(day))
+    : typeof raw.remindDays === "number"
+      ? [raw.remindDays]
+      : [30, 7, 1];
   return {
     milestoneId: Number(raw.milestoneId ?? raw.id),
     contractId: raw.contractId == null ? null : Number(raw.contractId),

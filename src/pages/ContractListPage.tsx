@@ -149,7 +149,7 @@ export function ContractListPage() {
           <div className="list-row contract-row list-head" aria-hidden="true">
             <span>계약서</span>
             <span>유형</span>
-            <span>올린 날</span>
+            <span>업로드 일자</span>
             <span>상태</span>
           </div>
           {list.map((contract) => (
@@ -211,7 +211,7 @@ export function ContractListPage() {
                   setMenu((prev) => (prev ? { ...prev, editing: true } : null));
                 }}
               >
-                <Icon name="marker" />
+                <Icon name="pencil" />
                 이름 변경
               </button>
             )}

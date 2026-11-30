@@ -76,7 +76,54 @@ function asApiError(error: AxiosError): ApiError {
       fieldErrors: body.errors,
     });
   }
+  if (status === 405 || status === 501) {
+    return new ApiError(status, "METHOD_NOT_ALLOWED", "서버에서 아직 지원하지 않는 기능입니다.");
+  }
+  if (status >= 500) {
+    return new ApiError(status, "SERVER_ERROR", "서버에서 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요.");
+  }
+  if (status >= 400) {
+    return new ApiError(status, "REQUEST_FAILED", `요청을 처리하지 못했습니다. (HTTP ${status})`);
+  }
   return new ApiError(status, "REQUEST_FAILED", "서버에 연결하지 못했습니다.");
+}
+
+const LOCAL_TITLE_KEY = "contract-title-overrides";
+
+function readLocalTitles(): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LOCAL_TITLE_KEY) ?? "{}") as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return raw as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalTitle(contractId: number, title: string) {
+  try {
+    const map = readLocalTitles();
+    map[String(contractId)] = title;
+    localStorage.setItem(LOCAL_TITLE_KEY, JSON.stringify(map));
+  } catch {
+    // 저장소를 쓸 수 없으면 무시한다.
+  }
+}
+
+function clearLocalTitle(contractId: number) {
+  try {
+    const map = readLocalTitles();
+    if (!(String(contractId) in map)) return;
+    delete map[String(contractId)];
+    localStorage.setItem(LOCAL_TITLE_KEY, JSON.stringify(map));
+  } catch {
+    // 무시한다.
+  }
+}
+
+function applyLocalTitle<T extends { contractId: number; title: string }>(item: T): T {
+  const override = readLocalTitles()[String(item.contractId)];
+  return override ? { ...item, title: override } : item;
 }
 
 client.interceptors.response.use(undefined, async (error: AxiosError) => {
@@ -138,13 +185,13 @@ export const httpApi = {
   async listContracts(page = 0, size = 20) {
     const { data } = await client.get("/api/v1/contracts", { params: { page, size } });
     const body = data as { items?: unknown[]; page?: number; size?: number; total?: number };
-    const list = items<unknown>(body).map(normalizeContractSummary);
+    const list = items<unknown>(body).map(normalizeContractSummary).map(applyLocalTitle);
     return { items: list, page: body.page ?? page, size: body.size ?? size, total: body.total ?? list.length };
   },
 
   async getContract(contractId: number) {
     const { data } = await client.get(`/api/v1/contracts/${contractId}`);
-    return normalizeContractDetail(data);
+    return applyLocalTitle(normalizeContractDetail(data));
   },
 
   async contractStatus(contractId: number) {
@@ -161,11 +208,23 @@ export const httpApi = {
 
   async deleteContract(contractId: number) {
     await client.delete(`/api/v1/contracts/${contractId}`);
+    clearLocalTitle(contractId);
   },
 
   async updateContract(contractId: number, title: string) {
-    const { data } = await client.patch(`/api/v1/contracts/${contractId}`, { title });
-    return data && typeof data === "object" ? normalizeContractSummary(data) : null;
+    const trimmed = title.trim();
+    try {
+      const { data } = await client.patch(`/api/v1/contracts/${contractId}`, { title: trimmed });
+      clearLocalTitle(contractId);
+      return data && typeof data === "object" ? normalizeContractSummary(data) : null;
+    } catch (error) {
+      // 백엔드에 PATCH /api/v1/contracts/{id} 엔드포인트가 아직 없는 경우(405/501) 이 브라우저에 제목을 임시 저장한다.
+      if (error instanceof ApiError && (error.status === 405 || error.status === 501)) {
+        saveLocalTitle(contractId, trimmed);
+        return null;
+      }
+      throw error;
+    }
   },
 
   async createContract(
@@ -248,7 +307,8 @@ export const httpApi = {
     dueDate: string;
     remindDays: number[];
   }) {
-    const { data } = await client.post("/api/v1/milestones", body);
+    // 백엔드는 일정 하나에 알림 일수를 숫자 하나로 받는다. 목록의 첫 값을 보낸다.
+    const { data } = await client.post("/api/v1/milestones", { ...body, remindDays: body.remindDays[0] ?? 7 });
     return normalizeMilestone(data);
   },
 
@@ -256,7 +316,10 @@ export const httpApi = {
     milestoneId: number,
     body: Partial<Pick<Milestone, "title" | "dueDate" | "remindDays" | "done">>,
   ) {
-    const { data } = await client.patch(`/api/v1/milestones/${milestoneId}`, body);
+    const { data } = await client.patch(`/api/v1/milestones/${milestoneId}`, {
+      ...body,
+      remindDays: body.remindDays?.[0],
+    });
     return normalizeMilestone(data);
   },
 
