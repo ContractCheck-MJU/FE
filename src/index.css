@@ -574,7 +574,7 @@ a.list-row:hover { background: var(--raised); }
 .steps .dot { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; flex: none; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); font-weight: 600; }
 .steps .dot .icon { width: 16px; height: 16px; }
 .steps li.done { color: var(--text); }
-.steps li.done::before, .steps li.running::before { background: var(--text); }
+.steps li.done::before, .steps li.running::before, .steps li.failed::before { background: var(--text); }
 .steps li.done .dot { background: var(--text); border-color: var(--text); color: #fff; }
 .steps li.running { color: var(--text); font-weight: 600; }
 /* 진행 중인 단계: 원의 위쪽 호가 돈다 */
@@ -776,7 +776,7 @@ a.list-row:hover { background: var(--raised); }
   .steps li:last-child { flex: none; }
   .steps li + li::before { display: none; }
   .steps li:not(:last-child)::after { content: ""; flex: 1; height: 2px; margin-right: 8px; background: var(--line-strong); transform-origin: left; }
-  .steps li.done:has(+ li.done)::after, .steps li.done:has(+ li.running)::after { background: var(--text); }
+  .steps li.done:has(+ li.done)::after, .steps li.done:has(+ li.running)::after, .steps li.done:has(+ li.failed)::after { background: var(--text); }
   .reader { grid-template-columns: minmax(0, 1fr) 280px; }
   .reader-panel { position: sticky; top: 24px; order: 2; }
   .toc { display: block; max-height: 60vh; overflow: auto; }
