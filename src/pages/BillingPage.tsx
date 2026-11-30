@@ -1,11 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/index.ts";
-import type { Payment, PaymentMethod, PaymentStatus } from "../api/types.ts";
+import type { LedgerType, Payment, PaymentMethod, PaymentStatus } from "../api/types.ts";
 import { DepositAccountCard } from "../components/DepositAccountCard.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
+import { Pagination } from "../components/Pagination.tsx";
 import { pageError } from "../errors.ts";
 import { formatDate, formatWon } from "../format.ts";
 import { ledgerLabel, paymentLabel } from "../labels.ts";
@@ -121,9 +122,11 @@ function Tickets({ count }: { count: number }) {
 
 function Payments() {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
   const payments = useQuery({
-    queryKey: ["payments"],
-    queryFn: () => api.payments(),
+    queryKey: ["payments", page, LEDGER_PAGE_SIZE],
+    queryFn: () => api.payments(page, LEDGER_PAGE_SIZE),
+    placeholderData: keepPreviousData,
     // 입금을 기다리는 결제가 있으면 확인될 때까지 다시 묻는다. 서버는 이때 토스에 조회한다.
     refetchInterval: (query) =>
       query.state.data?.items.some((item) => item.status === "WAITING_FOR_DEPOSIT") ? 5000 : false,
@@ -139,8 +142,19 @@ function Payments() {
       await queryClient.invalidateQueries({ queryKey: ["ledger"] });
     },
   });
-  const items = payments.data?.items ?? [];
-  const waiting = items.filter((item) => item.status === "WAITING_FOR_DEPOSIT").length;
+  const rawItems = payments.data?.items ?? [];
+  const serverPaged =
+    typeof payments.data?.total === "number" &&
+    typeof payments.data?.size === "number" &&
+    payments.data.size > 0 &&
+    rawItems.length <= payments.data.size &&
+    payments.data.total >= rawItems.length;
+  const pageSize = serverPaged ? payments.data!.size : LEDGER_PAGE_SIZE;
+  const total = serverPaged ? payments.data!.total : rawItems.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages - 1);
+  const items = serverPaged ? rawItems : rawItems.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  const waiting = rawItems.filter((item) => item.status === "WAITING_FOR_DEPOSIT").length;
 
   // 대기 중이던 결제가 끝나면 이용권과 사용 내역이 바뀐다.
   useEffect(() => {
@@ -180,6 +194,7 @@ function Payments() {
           ))}
         </ul>
       ) : null}
+      <Pagination page={safePage} totalPages={totalPages} onChange={setPage} />
       <Dialog open={target !== null} title="미사용분 취소" onClose={() => setTarget(null)}>
         <form className="stack" onSubmit={onSubmit}>
           <p className="muted">
@@ -203,31 +218,60 @@ function Payments() {
   );
 }
 
+const LEDGER_PAGE_SIZE = 10;
+
+/** 백엔드는 차감·환불도 양수로 내려 주므로 구분(type)에 맞춰 부호를 정한다. */
+function signedLedgerAmount(type: LedgerType, amount: number) {
+  const magnitude = Math.abs(amount);
+  if (magnitude === 0) return 0;
+  return type === "USE" || type === "REFUND" ? -magnitude : magnitude;
+}
+
 function Ledger() {
-  const ledger = useQuery({ queryKey: ["ledger"], queryFn: () => api.ledger(), throwOnError: pageError });
+  const [page, setPage] = useState(0);
+  const ledger = useQuery({
+    queryKey: ["ledger", page, LEDGER_PAGE_SIZE],
+    queryFn: () => api.ledger(page, LEDGER_PAGE_SIZE),
+    placeholderData: keepPreviousData,
+    throwOnError: pageError,
+  });
+  const items = ledger.data?.items ?? [];
+  const total = ledger.data?.total ?? 0;
+  const size = ledger.data?.size ?? LEDGER_PAGE_SIZE;
+  const totalPages = Math.max(1, Math.ceil(total / size));
+
   return (
     <>
       <ErrorNote error={ledger.error} />
-      <div className="card list">
-        <table>
-          <thead>
-            <tr>
-              <th>구분</th>
-              <th className="amount">크레딧</th>
-              <th>날짜</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ledger.data?.items.map((item, index) => (
-              <tr key={`${item.createdAt}-${index}`}>
-                <td>{ledgerLabel[item.type]}</td>
-                <td className="amount">{item.amount > 0 ? `+${item.amount}` : item.amount}</td>
-                <td>{formatDate(item.createdAt)}</td>
+      {ledger.data && total === 0 ? <p className="muted">사용 내역이 없습니다.</p> : null}
+      {items.length > 0 ? (
+        <div className="card list">
+          <table>
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th className="amount">크레딧</th>
+                <th>날짜</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {items.map((item, index) => {
+                const signed = signedLedgerAmount(item.type, item.amount);
+                return (
+                  <tr key={`${item.createdAt}-${item.type}-${index}`}>
+                    <td>{ledgerLabel[item.type]}</td>
+                    <td className={`amount ${signed < 0 ? "amount-minus" : signed > 0 ? "amount-plus" : ""}`}>
+                      {signed > 0 ? `+${signed}` : signed}
+                    </td>
+                    <td>{formatDate(item.createdAt)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </>
   );
 }

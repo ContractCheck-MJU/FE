@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { api } from "../api/index.ts";
@@ -7,10 +7,13 @@ import type { ContractSummary, Milestone } from "../api/types.ts";
 import { ContractStatusMark } from "../components/ContractStatusMark.tsx";
 import { Empty, ErrorNote } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
+import { Pagination } from "../components/Pagination.tsx";
 import { pageError } from "../errors.ts";
 import { daysUntil, dday, formatDate } from "../format.ts";
 import { contractTypeLabel } from "../labels.ts";
 import { drawMark } from "../motion/highlight.ts";
+
+const CONTRACT_PAGE_SIZE = 10;
 
 /** 아직 끝내지 않은 일정 가운데 오늘 이후 가장 가까운 것 */
 function nextMilestone(list: Milestone[]) {
@@ -20,9 +23,11 @@ function nextMilestone(list: Milestone[]) {
 }
 
 export function ContractListPage() {
+  const [page, setPage] = useState(0);
   const contracts = useQuery({
-    queryKey: ["contracts"],
-    queryFn: () => api.listContracts(),
+    queryKey: ["contracts", page, CONTRACT_PAGE_SIZE],
+    queryFn: () => api.listContracts(page, CONTRACT_PAGE_SIZE),
+    placeholderData: keepPreviousData,
     throwOnError: pageError,
     // 텍스트를 추출하는 계약서가 있으면 끝날 때까지 목록을 다시 불러온다.
     refetchInterval: (query) =>
@@ -31,6 +36,9 @@ export function ContractListPage() {
   const milestones = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones() });
   const next = nextMilestone(milestones.data?.items ?? []);
   const list = contracts.data?.items ?? [];
+  const total = contracts.data?.total ?? list.length;
+  const pageSize = contracts.data?.size ?? CONTRACT_PAGE_SIZE;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <>
@@ -79,6 +87,7 @@ export function ContractListPage() {
           ))}
         </div>
       ) : null}
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </>
   );
 }
