@@ -731,6 +731,17 @@ export const mockApi = {
     save();
   },
 
+  async updateContract(contractId: number, title: string) {
+    const contract = contractOrThrow(contractId);
+    const trimmed = title.trim();
+    if (!trimmed || trimmed.length > 100) {
+      fail(400, "VALIDATION_ERROR", "계약서 이름은 1자 이상 100자 이하로 입력해 주세요.");
+    }
+    contract.title = trimmed;
+    save();
+    return copy(contract);
+  },
+
   async createContract(
     input: { file: File; title: string; contractType: ContractType },
     onProgress?: (ratio: number) => void,

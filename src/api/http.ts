@@ -163,6 +163,11 @@ export const httpApi = {
     await client.delete(`/api/v1/contracts/${contractId}`);
   },
 
+  async updateContract(contractId: number, title: string) {
+    const { data } = await client.patch(`/api/v1/contracts/${contractId}`, { title });
+    return data && typeof data === "object" ? normalizeContractSummary(data) : null;
+  },
+
   async createContract(
     input: { file: File; title: string; contractType: ContractType },
     onProgress?: (ratio: number) => void,

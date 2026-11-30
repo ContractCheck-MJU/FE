@@ -1,11 +1,20 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { Link } from "react-router-dom";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { api } from "../api/index.ts";
 import type { ContractSummary, Milestone } from "../api/types.ts";
 import { ContractStatusMark } from "../components/ContractStatusMark.tsx";
-import { Empty, ErrorNote } from "../components/Feedback.tsx";
+import { Dialog } from "../components/Dialog.tsx";
+import { Empty, ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { Pagination } from "../components/Pagination.tsx";
 import { pageError } from "../errors.ts";
@@ -14,6 +23,8 @@ import { contractTypeLabel } from "../labels.ts";
 import { drawMark } from "../motion/highlight.ts";
 
 const CONTRACT_PAGE_SIZE = 10;
+const LONG_PRESS_MS = 500;
+const MOVE_CANCEL_PX = 10;
 
 /** 아직 끝내지 않은 일정 가운데 오늘 이후 가장 가까운 것 */
 function nextMilestone(list: Milestone[]) {
@@ -23,7 +34,10 @@ function nextMilestone(list: Milestone[]) {
 }
 
 export function ContractListPage() {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
+  const [renaming, setRenaming] = useState<ContractSummary | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
   const contracts = useQuery({
     queryKey: ["contracts", page, CONTRACT_PAGE_SIZE],
     queryFn: () => api.listContracts(page, CONTRACT_PAGE_SIZE),
@@ -34,11 +48,37 @@ export function ContractListPage() {
       query.state.data?.items.some((item) => item.status === "UPLOADED" || item.status === "OCR") ? 2000 : false,
   });
   const milestones = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones() });
+  const rename = useMutation({
+    mutationFn: ({ contractId, title }: { contractId: number; title: string }) => api.updateContract(contractId, title),
+    onSuccess: async (_data, variables) => {
+      setRenaming(null);
+      await queryClient.invalidateQueries({ queryKey: ["contracts"] });
+      await queryClient.invalidateQueries({ queryKey: ["contract", variables.contractId] });
+    },
+  });
   const next = nextMilestone(milestones.data?.items ?? []);
   const list = contracts.data?.items ?? [];
   const total = contracts.data?.total ?? list.length;
   const pageSize = contracts.data?.size ?? CONTRACT_PAGE_SIZE;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  function openRename(contract: ContractSummary) {
+    rename.reset();
+    setRenaming(contract);
+    setDraftTitle(contract.title);
+  }
+
+  function closeRename() {
+    setRenaming(null);
+    rename.reset();
+  }
+
+  function onRenameSubmit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = draftTitle.trim();
+    if (!renaming || !trimmed || trimmed === renaming.title) return;
+    rename.mutate({ contractId: renaming.contractId, title: trimmed });
+  }
 
   return (
     <>
@@ -83,16 +123,47 @@ export function ContractListPage() {
             <span>상태</span>
           </div>
           {list.map((contract) => (
-            <ContractRow key={contract.contractId} contract={contract} />
+            <ContractRow key={contract.contractId} contract={contract} onLongPress={openRename} />
           ))}
         </div>
       ) : null}
       <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      <Dialog open={renaming !== null} title="계약서 이름 변경" onClose={closeRename}>
+        <form className="stack" onSubmit={onRenameSubmit}>
+          <Field label="계약서 이름">
+            <input
+              value={draftTitle}
+              onChange={(event) => setDraftTitle(event.target.value)}
+              maxLength={100}
+              autoFocus
+            />
+          </Field>
+          <ErrorNote error={rename.error} />
+          <div className="dialog-actions">
+            <button className="btn" type="button" onClick={closeRename}>
+              취소
+            </button>
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={!draftTitle.trim() || draftTitle.trim() === renaming?.title || rename.isPending}
+            >
+              저장
+            </button>
+          </div>
+        </form>
+      </Dialog>
     </>
   );
 }
 
-function ContractRow({ contract }: { contract: ContractSummary }) {
+function ContractRow({
+  contract,
+  onLongPress,
+}: {
+  contract: ContractSummary;
+  onLongPress: (contract: ContractSummary) => void;
+}) {
   // 이 브라우저에서 접수한 분석이 있으면 끝날 때까지 상태를 다시 묻는다.
   const analysis = useAnalysis(contract.contractId);
   // 분석을 조회하지 못했으면 진행 중이라고 단정하지 않고 계약 상태만 보여 준다.
@@ -101,9 +172,81 @@ function ContractRow({ contract }: { contract: ContractSummary }) {
   const mark = (
     <ContractStatusMark status={status} analysisFailed={contract.status === "SPLIT" && analysisStatus === "FAILED"} />
   );
+  const [pressing, setPressing] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const startRef = useRef<{ x: number; y: number; isTouch: boolean } | null>(null);
+  const longPressedRef = useRef(false);
+
+  function cancelPress() {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    startRef.current = null;
+    setPressing(false);
+  }
+
+  useEffect(() => cancelPress, []);
+
+  function onPointerDown(event: PointerEvent<HTMLAnchorElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    cancelPress();
+    longPressedRef.current = false;
+    startRef.current = { x: event.clientX, y: event.clientY, isTouch: event.pointerType !== "mouse" };
+    setPressing(true);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      longPressedRef.current = true;
+      setPressing(false);
+      navigator.vibrate?.(15);
+      onLongPress(contract);
+    }, LONG_PRESS_MS);
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLAnchorElement>) {
+    const start = startRef.current;
+    if (!start || timerRef.current === null) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > MOVE_CANCEL_PX) {
+      cancelPress();
+    }
+  }
+
+  function onClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (longPressedRef.current) {
+      event.preventDefault();
+      longPressedRef.current = false;
+    }
+  }
+
+  function onContextMenu(event: MouseEvent<HTMLAnchorElement>) {
+    if (startRef.current?.isTouch || longPressedRef.current) {
+      event.preventDefault();
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
+    if (event.key === "F2") {
+      event.preventDefault();
+      onLongPress(contract);
+      return;
+    }
+    longPressedRef.current = false;
+  }
 
   return (
-    <Link className="list-row contract-row" to={`/contracts/${contract.contractId}`}>
+    <Link
+      className={pressing ? "list-row contract-row pressing" : "list-row contract-row"}
+      to={`/contracts/${contract.contractId}`}
+      title="길게 눌러 이름 변경"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={cancelPress}
+      onPointerCancel={cancelPress}
+      onPointerLeave={cancelPress}
+      onClick={onClick}
+      onContextMenu={onContextMenu}
+      onKeyDown={onKeyDown}
+    >
       <span>
         <span className="row-title">{contract.title}</span>
         <span className="meta narrow-only">
