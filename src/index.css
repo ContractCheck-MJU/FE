@@ -130,7 +130,7 @@ textarea { min-height: 112px; resize: vertical; }
 .ok { background: #e4f4eb; color: #0f5c44; }
 .note { background: var(--raised); color: var(--text-2); }
 .disclaimer { font-size: 12px; line-height: 20px; color: var(--text-3); }
-.badge, .pill { display: inline-flex; align-items: center; gap: 8px; border-radius: 6px; padding: 0 8px; font-size: 12px; line-height: 20px; font-weight: 500; background: var(--raised); color: var(--text-2); }
+.badge, .pill { display: inline-flex; align-items: center; gap: 8px; flex: none; white-space: nowrap; border-radius: 6px; padding: 0 8px; font-size: 12px; line-height: 20px; font-weight: 500; background: var(--raised); color: var(--text-2); }
 .badge-HIGH::before, .badge-CAUTION::before, .badge-SAFE::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
 .badge-HIGH { --dot: var(--high); }
 .badge-CAUTION { --dot: var(--warn); }
@@ -270,7 +270,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nav-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-2); text-align: left; text-decoration: none; }
 .nav-row:hover { background: var(--raised); color: var(--text); }
 .nav-row[aria-current] { background: var(--raised); border-color: var(--line); color: var(--text); font-weight: 500; }
-.nav-row .count { margin-left: auto; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.nav-row .count { margin-left: auto; flex: none; white-space: nowrap; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.nav-row .count-HIGH { color: var(--high); font-weight: 600; }
+.nav-row .count-CAUTION { color: var(--warn); font-weight: 600; }
+.nav-row .count-SAFE { color: var(--safe); font-weight: 500; }
 .tabbar { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px; border-top: 1px solid var(--line); background: var(--card); }
 .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 52px; border-radius: 8px; color: var(--text-3); font-size: 12px; line-height: 16px; text-decoration: none; }
 .tabbar a[aria-current] { background: var(--raised); color: var(--text); font-weight: 600; }
@@ -332,7 +335,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .bubble { padding: 8px 16px; border-radius: 4px 16px 16px 16px; background: var(--raised); }
 .score-bubble { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 16px; border-radius: 16px; }
 .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
-.risk-tag { padding: 2px 12px; border-radius: 999px; background: #f4cfc8; color: #7f1d1d; font-size: 14px; line-height: 20px; }
+.risk-tag { padding: 2px 12px; border-radius: 999px; background: #f4cfc8; color: #7f1d1d; font-size: 14px; line-height: 20px; white-space: nowrap; }
 .risk-tag-HIGH { background: #f4cfc8; color: #7f1d1d; }
 .risk-tag-CAUTION { background: #fae7be; color: #7a4f00; }
 .risk-tag-SAFE { background: #d6efe4; color: #0f5c44; }
