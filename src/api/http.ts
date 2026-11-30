@@ -12,6 +12,7 @@ import {
 } from "./normalize.ts";
 import type {
   AuthMe,
+  CalendarHoliday,
   Comparison,
   ContractStatus,
   ContractStatusBody,
@@ -226,6 +227,13 @@ export const httpApi = {
   async milestones(from?: string, to?: string) {
     const { data } = await client.get("/api/v1/milestones", { params: { from, to } });
     return { items: items<unknown>(data).map(normalizeMilestone) };
+  },
+
+  async holidays(year: number, month?: number) {
+    const { data } = await client.get<{ items?: CalendarHoliday[] }>("/api/v1/milestones/holidays", {
+      params: { year, month },
+    });
+    return { items: items<CalendarHoliday>(data) };
   },
 
   async createMilestone(body: {

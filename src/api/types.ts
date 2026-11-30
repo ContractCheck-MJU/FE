@@ -157,6 +157,12 @@ export type MilestoneDates = {
   endDate: string;
 };
 
+export type CalendarHoliday = {
+  date: string;
+  name: string;
+  holiday: boolean;
+};
+
 export type NotificationItem = {
   notificationId: number;
   type: string;

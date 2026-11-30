@@ -66,45 +66,53 @@ function SiteHeader() {
 
   return (
     <>
-      <header className="wrap site-header">
-        <Link className="brand" to="/">
-          자취방 계약서
-        </Link>
-        <nav className={open ? "site-links open" : "site-links"} aria-label="소개 메뉴" onClick={() => setOpen(false)}>
-          <a href="#how">이용절차</a>
-          <a href="#price">플랜</a>
-          {user ? (
-            <>
-              <Link className="menu-only" to="/contracts">
-                내 계약서
-              </Link>
-              <button className="menu-only text-btn" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
-                로그아웃
-              </button>
-            </>
-          ) : null}
-        </nav>
-        <div className="site-actions">
-          {user ? (
-            <>
-              <Link className="wide-only text-btn" to="/contracts">
-                내 계약서
-              </Link>
-              <button className="wide-only text-btn" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
-                로그아웃
-              </button>
-            </>
-          ) : (
-            <Link className="text-btn" to="/login">
-              로그인
-            </Link>
-          )}
-          <Link className="btn btn-primary" to={user ? "/contracts/new" : "/login"}>
-            {user ? "계약서 업로드" : "시작하기"}
+      <header className="site-header-bar">
+        <div className="wrap site-header">
+          <Link className="brand" to="/">
+            자취방 계약서
           </Link>
-          <button className="btn btn-quiet menu-btn" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-            메뉴
-          </button>
+          <nav className={open ? "site-links open" : "site-links"} aria-label="소개 메뉴" onClick={() => setOpen(false)}>
+            <a href="#how">이용절차</a>
+            <a href="#price">플랜</a>
+            {user ? (
+              <>
+                <Link className="menu-only" to="/contracts">
+                  내 계약서
+                </Link>
+                <button className="menu-only text-btn" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
+                  로그아웃
+                </button>
+              </>
+            ) : null}
+          </nav>
+          <div className="site-actions">
+            {user ? (
+              <>
+                <Link className="wide-only text-btn" to="/contracts">
+                  내 계약서
+                </Link>
+                <button className="wide-only text-btn" type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
+                  로그아웃
+                </button>
+              </>
+            ) : (
+              <Link className="text-btn" to="/login">
+                로그인
+              </Link>
+            )}
+            <Link className="btn btn-primary" to={user ? "/contracts/new" : "/login"}>
+              {user ? "계약서 업로드" : "시작하기"}
+            </Link>
+            <button
+              className="icon-btn menu-btn"
+              type="button"
+              aria-label={open ? "메뉴 닫기" : "메뉴 열기"}
+              aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}
+            >
+              <Icon name={open ? "close" : "menu"} />
+            </button>
+          </div>
         </div>
       </header>
       <div className="wrap">

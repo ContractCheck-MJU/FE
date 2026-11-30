@@ -166,6 +166,7 @@ export function LandingPage() {
           <div className="closing-say">
             <SignatureArt />
             <h2>
+              계약 전,{" "}
               <span className="hl" data-mark>
                 조항부터
               </span>{" "}

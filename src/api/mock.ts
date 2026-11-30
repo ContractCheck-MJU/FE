@@ -926,6 +926,32 @@ export const mockApi = {
     return { items: items.sort((a, b) => a.dueDate.localeCompare(b.dueDate)) };
   },
 
+  async holidays(year: number, month?: number) {
+    requireUser();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const fixed = [
+      { m: 1, d: 1, name: "신정", holiday: true },
+      { m: 3, d: 1, name: "삼일절", holiday: true },
+      { m: 4, d: 5, name: "식목일", holiday: false },
+      { m: 5, d: 1, name: "근로자의 날", holiday: false },
+      { m: 5, d: 5, name: "어린이날", holiday: true },
+      { m: 5, d: 8, name: "어버이날", holiday: false },
+      { m: 5, d: 15, name: "스승의 날", holiday: false },
+      { m: 6, d: 6, name: "현충일", holiday: true },
+      { m: 7, d: 17, name: "제헌절", holiday: false },
+      { m: 8, d: 15, name: "광복절", holiday: true },
+      { m: 10, d: 1, name: "국군의 날", holiday: false },
+      { m: 10, d: 3, name: "개천절", holiday: true },
+      { m: 10, d: 9, name: "한글날", holiday: true },
+      { m: 12, d: 25, name: "성탄절", holiday: true },
+    ];
+    return {
+      items: fixed
+        .filter((item) => month == null || item.m === month)
+        .map((item) => ({ date: `${year}-${pad(item.m)}-${pad(item.d)}`, name: item.name, holiday: item.holiday })),
+    };
+  },
+
   async createMilestone(body: {
     contractId?: number;
     type: MilestoneType;

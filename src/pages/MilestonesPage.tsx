@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api/index.ts";
-import type { Milestone, MilestoneDates, MilestoneType } from "../api/types.ts";
+import type { CalendarHoliday, Milestone, MilestoneDates, MilestoneType } from "../api/types.ts";
 import { Dialog } from "../components/Dialog.tsx";
 import { Empty, ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
@@ -29,6 +29,7 @@ export function MilestonesPage() {
   const list = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones(), throwOnError: pageError });
   const [dialog, setDialog] = useState<"generate" | "add" | null>(null);
   const [target, setTarget] = useState<Milestone | null>(null);
+  const [statusMessage, setStatusMessage] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["milestones"] });
 
   const toggle = useMutation({
@@ -36,9 +37,10 @@ export function MilestonesPage() {
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: (id: number) => api.deleteMilestone(id),
-    onSuccess: async () => {
+    mutationFn: (item: Milestone) => api.deleteMilestone(item.milestoneId),
+    onSuccess: async (_data, item) => {
       setTarget(null);
+      setStatusMessage(`${item.title} 일정을 삭제했습니다.`);
       await refresh();
     },
   });
@@ -68,45 +70,27 @@ export function MilestonesPage() {
           </Empty>
         ) : null}
         {items.length > 0 ? (
-          <ul className="card list">
+          <ul className="card list" role="list" aria-label="계약 일정 목록">
             {items.map((item) => {
               const late = !item.done && daysUntil(item.dueDate) < 0;
               return (
-                <li key={item.milestoneId} className={["event", late ? "late" : "", item.done ? "done" : ""].join(" ")}>
-                  <span className="when">{item.done ? "완료" : dday(item.dueDate)}</span>
-                  <div>
-                    <h3>{item.title}</h3>
-                    <p className="meta">
-                      {formatDate(item.dueDate)} · {milestoneLabel[item.type] ?? item.type} · 알림{" "}
-                      {item.remindDays.join(", ")}일 전{late ? " · 지난 일정" : ""}
-                    </p>
-                  </div>
-                  <div className="tools">
-                    <button
-                      className="icon-btn check"
-                      type="button"
-                      aria-pressed={item.done}
-                      aria-label={`${item.title} ${item.done ? "완료 취소" : "완료"}`}
-                      disabled={toggle.isPending}
-                      onClick={() => toggle.mutate({ id: item.milestoneId, done: !item.done })}
-                    >
-                      <Icon name="check" />
-                    </button>
-                    <button
-                      className="icon-btn"
-                      type="button"
-                      aria-label={`${item.title} 삭제`}
-                      onClick={() => setTarget(item)}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </div>
-                </li>
+                <SwipeableMilestoneRow
+                  key={item.milestoneId}
+                  item={item}
+                  late={late}
+                  pendingDelete={target?.milestoneId === item.milestoneId}
+                  toggling={toggle.isPending}
+                  onToggle={() => toggle.mutate({ id: item.milestoneId, done: !item.done })}
+                  onRequestDelete={() => setTarget(item)}
+                />
               );
             })}
           </ul>
         ) : null}
       </div>
+      <p role="status" className="sr-only">
+        {statusMessage}
+      </p>
 
       <Dialog open={dialog === "generate"} title="계약서에서 일정 만들기" onClose={() => setDialog(null)}>
         <GenerateForm onDone={() => setDialog(null)} />
@@ -125,13 +109,156 @@ export function MilestonesPage() {
             className="btn btn-danger"
             type="button"
             disabled={remove.isPending}
-            onClick={() => target && remove.mutate(target.milestoneId)}
+            onClick={() => target && remove.mutate(target)}
           >
             삭제
           </button>
         </div>
       </Dialog>
     </>
+  );
+}
+
+type SwipeableMilestoneRowProps = {
+  item: Milestone;
+  late: boolean;
+  pendingDelete: boolean;
+  toggling: boolean;
+  onToggle: () => void;
+  onRequestDelete: () => void;
+};
+
+/**
+ * CSS Scroll Snap 기반 왼쪽 스와이프 삭제 행.
+ * 왼쪽으로 밀면 빨간 삭제 배경과 휴지통 아이콘이 드러나고, 임계점을 넘으면 삭제 확인 모달을 연다.
+ * 모달에서 취소하면 원래 위치로 부드럽게 되돌아간다.
+ */
+function SwipeableMilestoneRow({
+  item,
+  late,
+  pendingDelete,
+  toggling,
+  onToggle,
+  onRequestDelete,
+}: SwipeableMilestoneRowProps) {
+  const itemRef = useRef<HTMLLIElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const armedRef = useRef(true);
+  const wasPendingRef = useRef(false);
+  const requestDeleteRef = useRef(onRequestDelete);
+  const [activating, setActivating] = useState(false);
+
+  useEffect(() => {
+    requestDeleteRef.current = onRequestDelete;
+  }, [onRequestDelete]);
+
+  useEffect(() => {
+    const row = itemRef.current;
+    const track = trackRef.current;
+    const content = contentRef.current;
+    if (!row || !track || !content) return;
+
+    const activateThreshold = 0.75;
+    // 40% 이상 왼쪽으로 스와이프(보이는 영역 60% 미만)하면 삭제 확인 모달을 연다.
+    const commitThreshold = 0.6;
+    let innerObserver: IntersectionObserver | null = null;
+
+    const viewportObserver = new IntersectionObserver((entries) => {
+      const visible = entries.at(-1)?.isIntersecting ?? false;
+      if (visible) {
+        if (!innerObserver) {
+          innerObserver = new IntersectionObserver(
+            (innerEntries) => {
+              const entry = innerEntries.at(-1);
+              if (!entry) return;
+              const ratio = entry.intersectionRatio;
+
+              if (ratio >= 0.92) {
+                armedRef.current = true;
+                setActivating(false);
+                return;
+              }
+
+              setActivating(ratio < activateThreshold);
+
+              if (ratio < commitThreshold && armedRef.current) {
+                armedRef.current = false;
+                requestDeleteRef.current();
+              }
+            },
+            { root: track, threshold: [commitThreshold, activateThreshold, 0.92] },
+          );
+        }
+        innerObserver.observe(content);
+      } else {
+        innerObserver?.unobserve(content);
+      }
+    });
+
+    viewportObserver.observe(row);
+    return () => {
+      viewportObserver.disconnect();
+      innerObserver?.disconnect();
+    };
+  }, []);
+
+  // 삭제 모달을 닫거나 취소했을 때 왼쪽으로 밀려 있던 행을 제자리로 되돌린다.
+  useEffect(() => {
+    if (wasPendingRef.current && !pendingDelete) {
+      const track = trackRef.current;
+      if (track && track.scrollLeft > 0) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        track.scrollTo({ left: 0, behavior: reduce ? "instant" : "smooth" });
+      }
+    }
+    wasPendingRef.current = pendingDelete;
+  }, [pendingDelete]);
+
+  return (
+    <li
+      ref={itemRef}
+      className={["event-swipe", late ? "late" : "", item.done ? "done" : "", activating ? "is-activating" : ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <div className="event-delete-cue" aria-hidden="true">
+        <Icon name="trash" />
+        <span>삭제</span>
+      </div>
+      <div ref={trackRef} className="event-track">
+        <div ref={contentRef} className="event-content">
+          <span className="when">{item.done ? "완료" : dday(item.dueDate)}</span>
+          <div>
+            <h3>{item.title}</h3>
+            <p className="meta">
+              {formatDate(item.dueDate)} · {milestoneLabel[item.type] ?? item.type} · 알림{" "}
+              {item.remindDays.join(", ")}일 전{late ? " · 지난 일정" : ""}
+            </p>
+          </div>
+          <div className="tools">
+            <button
+              className="icon-btn check"
+              type="button"
+              aria-pressed={item.done}
+              aria-label={`${item.title} ${item.done ? "완료 취소" : "완료"}`}
+              disabled={toggling}
+              onClick={onToggle}
+            >
+              <Icon name="check" />
+            </button>
+            <button
+              className="icon-btn event-delete-alt"
+              type="button"
+              aria-label={`${item.title} 삭제`}
+              onClick={onRequestDelete}
+            >
+              <Icon name="trash" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -147,6 +274,19 @@ function Calendar({ marked }: { marked: Set<string> }) {
   const days = new Date(year, index + 1, 0).getDate();
   const move = (step: number) => setMonth(new Date(year, index + step, 1));
 
+  const holidaysQuery = useQuery({
+    queryKey: ["holidays", year, index + 1],
+    queryFn: () => api.holidays(year, index + 1),
+    staleTime: Infinity,
+  });
+  const monthHolidays = holidaysQuery.data?.items ?? [];
+  const holidaysByDate = new Map<string, CalendarHoliday[]>();
+  for (const item of monthHolidays) {
+    const existing = holidaysByDate.get(item.date);
+    if (existing) existing.push(item);
+    else holidaysByDate.set(item.date, [item]);
+  }
+
   return (
     <section className="card calendar">
       <div className="calendar-head">
@@ -161,28 +301,67 @@ function Calendar({ marked }: { marked: Set<string> }) {
         </button>
       </div>
       <div className="calendar-grid">
-        {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
-          <b key={day}>{day}</b>
+        {["일", "월", "화", "수", "목", "금", "토"].map((day, dayIndex) => (
+          <b key={day} className={dayIndex === 0 ? "calendar-sun" : undefined}>
+            {day}
+          </b>
         ))}
         {Array.from({ length: blanks }, (_, position) => (
           <span key={`blank-${position}`} />
         ))}
         {Array.from({ length: days }, (_, position) => {
-          const iso = toIsoDate(new Date(year, index, position + 1));
+          const dayNum = position + 1;
+          const iso = toIsoDate(new Date(year, index, dayNum));
           const hasEvent = marked.has(iso);
+          const dayHolidays = holidaysByDate.get(iso) ?? [];
+          const isPublicHoliday = dayHolidays.some((item) => item.holiday);
+          const isObservance = !isPublicHoliday && dayHolidays.length > 0;
+          const isSunday = (blanks + position) % 7 === 0;
+          const labelParts = [`${dayNum}일`];
+          if (dayHolidays.length > 0) labelParts.push(dayHolidays.map((item) => item.name).join(", "));
+          if (hasEvent) labelParts.push("계약 일정 있음");
+
           return (
-            <span key={iso} className={iso === today ? "today" : undefined}>
+            <span
+              key={iso}
+              title={dayHolidays.length > 0 ? dayHolidays.map((item) => item.name).join(" · ") : undefined}
+              className={[
+                iso === today ? "today" : "",
+                isPublicHoliday || isSunday ? "calendar-red" : "",
+                isObservance ? "calendar-observance" : "",
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined}
+            >
               {hasEvent ? (
-                <em className="hl" aria-label={`${position + 1}일, 일정 있음`}>
-                  {position + 1}
+                <em className="hl" aria-label={labelParts.join(", ")}>
+                  {dayNum}
                 </em>
               ) : (
-                position + 1
+                <span aria-label={dayHolidays.length > 0 ? labelParts.join(", ") : undefined}>{dayNum}</span>
               )}
+              {dayHolidays.length > 0 ? (
+                <i
+                  className={isPublicHoliday ? "calendar-dot calendar-dot-holiday" : "calendar-dot"}
+                  aria-hidden="true"
+                />
+              ) : null}
             </span>
           );
         })}
       </div>
+      {monthHolidays.length > 0 ? (
+        <ul className="calendar-holidays" aria-label={`${index + 1}월 공휴일 및 주요 기념일`}>
+          {monthHolidays.map((item) => (
+            <li key={`${item.date}-${item.name}`} className={item.holiday ? "is-holiday" : undefined}>
+              <span className="calendar-holiday-date">
+                {Number(item.date.slice(5, 7))}.{Number(item.date.slice(8, 10))}
+              </span>
+              <span>{item.name}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
