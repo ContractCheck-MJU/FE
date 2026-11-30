@@ -253,6 +253,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .brand { font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .foot { padding: 24px; border-top: 1px solid var(--line); text-align: center; }
 .foot-notice { margin-top: 4px; }
+.foot-notice { margin-top: 4px; }
 .foot-links { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--text-3); }
 .foot-links a { text-decoration: none; }
 .foot-links a:hover { color: var(--text); text-decoration: underline; }
