@@ -804,21 +804,28 @@ a.list-row:hover { background: var(--raised); }
 .toc { display: none; padding: 8px; }
 .document { position: relative; padding: 40px 20px 32px; }
 .doc-kind { position: absolute; top: 12px; left: 16px; }
+/* top은 viewBox y=16이 종이 윗변에 오는 값이다(높이 53px / 48) */
+.paper-clip {
+  position: absolute; top: -18px; right: 28px; z-index: 1; width: 22px; height: 53px;
+  transform: rotate(4deg); transform-origin: 50% 18px;
+  fill: none; stroke: #8f8a82; stroke-width: 2; stroke-linecap: round; pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(31, 27, 22, 0.28));
+}
 .document .article { padding-top: 24px; scroll-margin-top: 72px; }
 .document h2 { font-size: 16px; line-height: 24px; }
 .document .body { margin-top: 4px; font-size: 16px; line-height: 32px; white-space: pre-wrap; }
 .document .muted { padding-top: 24px; }
 .document h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* 문구 교체: 원본·비교·교체본 전환은 본문을 내려 읽는 동안에도 위에 남는다 */
+/* 문구 교체: 원본·수정본 전환은 본문을 내려 읽는 동안에도 위에 남는다 */
 .compare-bar {
   position: sticky; top: 56px; z-index: 2;
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
-  margin-top: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); background: var(--card);
+  padding: 8px 0; border-bottom: 1px solid var(--line); background: inherit;
 }
+.compare-actions { display: flex; gap: 8px; margin-left: auto; }
+.compare-error { flex: 1 0 100%; }
 .document.has-compare .article { scroll-margin-top: 148px; }
-.clause-old { text-decoration: none; }
-/* 취소선. 형광펜처럼 slice(기본값)라서 폭을 늘리면 첫 줄부터 차례로 그어진다 */
-.clause-strike { color: var(--text-3); background: linear-gradient(var(--high), var(--high)) no-repeat 0 55% / 100% 2px; }
+.clause-old { color: var(--text-3); text-decoration: none; }
 .clause-new { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #e6f5ee; }
 .clause-new-label { color: #0f5c44; font-size: 12px; line-height: 16px; font-weight: 600; }
 .clause-new ins { text-decoration: none; }

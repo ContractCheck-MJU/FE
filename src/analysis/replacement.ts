@@ -3,7 +3,7 @@
  */
 export type Replacements = Record<number, string>;
 
-export type CompareView = "original" | "compare" | "revised";
+export type CompareView = "original" | "revised";
 
 const QUOTED = /“([^”]+)”|‘([^’]+)’|「([^」]+)」|"([^"]+)"|'([^']+)'/g;
 

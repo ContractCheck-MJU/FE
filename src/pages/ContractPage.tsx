@@ -2,12 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { buildClauseLabels } from "../analysis/clauseLabel.ts";
-import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
+import { riskExplanationQuery } from "../analysis/explanation.ts";
 import { extractContractDates, registerContractMilestones } from "../analysis/extractDates.ts";
 import { forgetAnalysis } from "../analysis/store.ts";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
 import { useReadingClause } from "../analysis/useReadingClause.ts";
-import { rememberReplacements, type CompareView } from "../analysis/replacement.ts";
+import { rememberReplacements, replacementText, type CompareView, type Replacements } from "../analysis/replacement.ts";
 import { useReplacements } from "../analysis/useReplacements.ts";
 import { api, ApiError } from "../api/index.ts";
 import type { ContractStatus, MilestoneDates } from "../api/types.ts";
@@ -19,6 +19,7 @@ import { ClauseText } from "../components/ClauseText.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { ErrorNote, Field } from "../components/Feedback.tsx";
 import { Icon } from "../components/Icons.tsx";
+import { PaperClip } from "../components/PaperClip.tsx";
 import { ProcessSteps } from "../components/ProcessSteps.tsx";
 import { RiskBadge } from "../components/RiskBadge.tsx";
 import { pageError } from "../errors.ts";
@@ -34,8 +35,7 @@ const milestoneFields: Array<{ key: keyof MilestoneDates; label: string }> = [
 
 const compareViews: Array<{ key: CompareView; label: string }> = [
   { key: "original", label: "원본" },
-  { key: "compare", label: "비교" },
-  { key: "revised", label: "교체본" },
+  { key: "revised", label: "수정본" },
 ];
 
 const MOBILE_QUERY = "(max-width: 859px)";
@@ -242,6 +242,33 @@ export function ContractPage() {
     (analysis.status === "DONE" ? analysis.data?.clauses : undefined)?.map((item) => [item.clauseId, item]),
   );
 
+  // 수정 제안은 주의·위험 조항에만 있어 일괄 교체도 이 조항들이 대상이다.
+  const replaceable = items.flatMap((clause) => {
+    const result = results.get(clause.clauseId);
+    return result && result.riskLevel !== "SAFE" ? [{ clause, result }] : [];
+  });
+  const allReplaced = replaceable.every(({ clause }) => replacements.items[clause.clauseId] !== undefined);
+  const showCompareBar = replacedCount > 0 || replaceable.length > 0;
+  const replaceAll = useMutation({
+    mutationFn: async ({ targets }: { contractId: number; targets: typeof replaceable }) => {
+      const loaded = await Promise.allSettled(
+        targets.map(async ({ clause, result }) => {
+          const explanation = await queryClient.fetchQuery(riskExplanationQuery(result));
+          return { clause, suggestion: explanation?.suggestion };
+        }),
+      );
+      const texts: Replacements = {};
+      for (const item of loaded) {
+        if (item.status !== "fulfilled" || !item.value.suggestion) continue;
+        const { clause, suggestion } = item.value;
+        texts[clause.clauseId] = replacementText(suggestion, clause.text);
+      }
+      return { texts, failed: loaded.filter((item) => item.status === "rejected").length };
+    },
+    onSuccess: ({ texts }, variables) => replacements.replaceMany(variables.contractId, texts),
+  });
+  const replaceFailed = replaceAll.variables?.contractId === contractId ? (replaceAll.data?.failed ?? 0) : 0;
+
   // 분석이 끝나면 이용권이 바뀔 수 있다(실패하면 돌아온다).
   useEffect(() => {
     if (analysis.status === "DONE" || analysis.status === "FAILED") {
@@ -254,11 +281,7 @@ export function ContractPage() {
     if (analysis.status !== "DONE" || !analysis.data) return;
     for (const clause of analysis.data.clauses) {
       if (clause.riskLevel === "SAFE") continue;
-      void queryClient.prefetchQuery({
-        queryKey: clauseExplanationKey(clause.clauseId),
-        queryFn: () => loadClauseExplanation(clause.clauseId, true, clause.explanationId ?? null),
-        staleTime: Infinity,
-      });
+      void queryClient.prefetchQuery(riskExplanationQuery(clause));
     }
   }, [analysis.status, analysis.data, queryClient]);
 
@@ -392,24 +415,53 @@ export function ContractPage() {
             </nav>
           ) : null}
         </aside>
-        <article className={replacedCount > 0 ? "sheet document has-compare" : "sheet document"}>
+        <article className={showCompareBar ? "sheet document has-compare" : "sheet document"}>
+          <PaperClip />
           {detail ? <p className="meta doc-kind">{contractTypeLabel[detail.contractType]} 계약서</p> : null}
           <p className="doc-title">{detail?.title ?? "계약서"}</p>
-          {replacedCount > 0 ? (
+          {showCompareBar ? (
             <div className="compare-bar">
-              <div className="segmented" role="group" aria-label="계약서 보기 방식">
-                {compareViews.map(({ key, label }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={replacements.view === key}
-                    onClick={() => replacements.setView(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
+              {replacedCount > 0 ? (
+                <div className="segmented" role="group" aria-label="계약서 보기 방식">
+                  {compareViews.map(({ key, label }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={replacements.view === key}
+                      onClick={() => replacements.setView(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <p className="meta">조항 {replacedCount}개 교체</p>
+              <div className="compare-actions">
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  disabled={allReplaced || replaceAll.isPending}
+                  onClick={() => replaceAll.mutate({ contractId, targets: replaceable })}
+                >
+                  {replaceAll.isPending ? "교체하는 중…" : "일괄 교체"}
+                </button>
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={replacedCount === 0 || replaceAll.isPending}
+                  onClick={() => {
+                    replaceAll.reset();
+                    replacements.restoreAll();
+                  }}
+                >
+                  교체 취소
+                </button>
               </div>
-              <p className="meta">조항 {replacedCount}개 교체 · 이 브라우저에만 저장</p>
+              {replaceFailed > 0 ? (
+                <p className="error compare-error" role="alert">
+                  조항 {replaceFailed}개는 수정 제안을 불러오지 못해 바꾸지 않았습니다.
+                </p>
+              ) : null}
             </div>
           ) : null}
           {items.length === 0 ? <p className="muted">아직 나뉜 조항이 없습니다.</p> : null}
@@ -504,7 +556,6 @@ export function ContractPage() {
                 // 모바일 시트는 본문을 가리므로 닫고 바뀌는 모습을 보여 준다.
                 if (isMobile) closeOverlay();
               }}
-              onRestore={() => replacements.restore(activeClause.clauseId)}
             />
           ) : null;
         return (

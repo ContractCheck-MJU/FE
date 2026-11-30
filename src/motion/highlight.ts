@@ -22,7 +22,7 @@ export function drawMark(element: HTMLElement, delay = 0, duration = 600) {
 }
 
 /**
- * 조항 문구 교체: [data-strike]의 기존 문구를 첫 줄부터 차례로 긋고, 이어서 [data-new]의 새 문구를 아래에 내려놓는다.
+ * 조항 문구 교체: [data-old]의 기존 문구를 흐리게 하고, 이어서 [data-new]의 새 문구를 아래에 내려놓는다.
  * 시트가 닫히고 조항까지 스크롤하는 동안은 기다린다. 재생할 움직임을 돌려준다.
  */
 export function playReplacement(root: HTMLElement) {
@@ -30,17 +30,16 @@ export function playReplacement(root: HTMLElement) {
   const wait = 450;
   const animations: Animation[] = [];
   let placeAt = wait;
-  const strike = root.querySelector<HTMLElement>("[data-strike]");
-  if (strike) {
-    const duration = Math.min(1400, 300 + strike.getClientRects().length * 200);
+  const old = root.querySelector<HTMLElement>("[data-old]");
+  if (old) {
+    const duration = 400;
     animations.push(
-      strike.animate(
-        [
-          { backgroundSize: "0% 2px", color: "var(--text)" },
-          { backgroundSize: "100% 2px", color: "var(--text-3)" },
-        ],
-        { duration, delay: wait, easing: "cubic-bezier(.45,0,.25,1)", fill: "backwards" },
-      ),
+      old.animate([{ color: "var(--text)" }, { color: "var(--text-3)" }], {
+        duration,
+        delay: wait,
+        easing: EASE,
+        fill: "backwards",
+      }),
     );
     placeAt += duration + 100;
   }

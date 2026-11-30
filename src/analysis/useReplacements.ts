@@ -12,7 +12,7 @@ type State = {
 const load = (contractId: number): State => ({
   contractId,
   items: recallReplacements(contractId),
-  view: "compare",
+  view: "revised",
   playing: null,
 });
 
@@ -24,16 +24,27 @@ export function useReplacements(contractId: number) {
     setState((prev) => {
       const items = { ...prev.items, [clauseId]: text };
       rememberReplacements(prev.contractId, items);
-      return { ...prev, items, view: "compare", playing: clauseId };
+      return { ...prev, items, view: "revised", playing: clauseId };
     });
   }, []);
 
-  const restore = useCallback((clauseId: number) => {
+  /**
+   * 여러 조항을 한 번에 바꾼다. 화면이 조항마다 옮겨 다니지 않도록 움직임은 보여 주지 않는다.
+   * 문구를 불러오는 사이에 다른 계약서로 옮겼으면 아무것도 하지 않는다.
+   */
+  const replaceMany = useCallback((contractId: number, texts: Replacements) => {
     setState((prev) => {
-      const items = { ...prev.items };
-      delete items[clauseId];
+      if (prev.contractId !== contractId || Object.keys(texts).length === 0) return prev;
+      const items = { ...prev.items, ...texts };
       rememberReplacements(prev.contractId, items);
-      return { ...prev, items, playing: null };
+      return { ...prev, items, view: "revised", playing: null };
+    });
+  }, []);
+
+  const restoreAll = useCallback(() => {
+    setState((prev) => {
+      rememberReplacements(prev.contractId, {});
+      return { ...prev, items: {}, playing: null };
     });
   }, []);
 
@@ -45,5 +56,6 @@ export function useReplacements(contractId: number) {
     setState((prev) => ({ ...prev, playing: null }));
   }, []);
 
-  return { items: state.items, view: state.view, playing: state.playing, replace, restore, setView, finishPlaying };
+  const { items, view, playing } = state;
+  return { items, view, playing, replace, replaceMany, restoreAll, setView, finishPlaying };
 }
