@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { api } from "../api/index.ts";
 import type { CalendarHoliday, Milestone, MilestoneDates, MilestoneType } from "../api/types.ts";
 import { Dialog } from "../components/Dialog.tsx";
@@ -29,8 +29,30 @@ export function MilestonesPage() {
   const list = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones(), throwOnError: pageError });
   const [dialog, setDialog] = useState<"generate" | "add" | null>(null);
   const [target, setTarget] = useState<Milestone | null>(null);
+  const [menu, setMenu] = useState<{ item: Milestone; x: number; y: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["milestones"] });
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menu]);
+
+  const menuStyle = (() => {
+    if (!menu) return undefined;
+    const width = 168;
+    const height = 88;
+    const left = Math.max(12, Math.min(menu.x, window.innerWidth - width - 12));
+    const top =
+      menu.y + height > window.innerHeight - 16
+        ? Math.max(12, menu.y - height)
+        : Math.max(12, menu.y);
+    return { left, top, width };
+  })();
 
   const toggle = useMutation({
     mutationFn: (input: { id: number; done: boolean }) => api.updateMilestone(input.id, { done: input.done }),
@@ -78,10 +100,12 @@ export function MilestonesPage() {
                   key={item.milestoneId}
                   item={item}
                   late={late}
+                  menuOpen={menu?.item.milestoneId === item.milestoneId}
                   pendingDelete={target?.milestoneId === item.milestoneId}
                   toggling={toggle.isPending}
                   onToggle={() => toggle.mutate({ id: item.milestoneId, done: !item.done })}
                   onRequestDelete={() => setTarget(item)}
+                  onOpenMenu={(x, y) => setMenu({ item, x, y })}
                 />
               );
             })}
@@ -91,6 +115,41 @@ export function MilestonesPage() {
       <p role="status" className="sr-only">
         {statusMessage}
       </p>
+
+      {menu ? (
+        <div
+          className="context-backdrop"
+          onClick={() => setMenu(null)}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu(null);
+          }}
+        >
+          <div
+            className="context-menu"
+            style={menuStyle}
+            role="menu"
+            aria-label={`${menu.item.title} 메뉴`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="context-menu-title">{menu.item.title}</p>
+            <button
+              type="button"
+              className="context-menu-item context-menu-item-danger"
+              role="menuitem"
+              autoFocus
+              onClick={() => {
+                const picked = menu.item;
+                setMenu(null);
+                setTarget(picked);
+              }}
+            >
+              <Icon name="trash" />
+              삭제
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <Dialog open={dialog === "generate"} title="계약서에서 일정 만들기" onClose={() => setDialog(null)}>
         <GenerateForm onDone={() => setDialog(null)} />
@@ -122,10 +181,12 @@ export function MilestonesPage() {
 type SwipeableMilestoneRowProps = {
   item: Milestone;
   late: boolean;
+  menuOpen: boolean;
   pendingDelete: boolean;
   toggling: boolean;
   onToggle: () => void;
   onRequestDelete: () => void;
+  onOpenMenu: (x: number, y: number) => void;
 };
 
 /**
@@ -136,10 +197,12 @@ type SwipeableMilestoneRowProps = {
 function SwipeableMilestoneRow({
   item,
   late,
+  menuOpen,
   pendingDelete,
   toggling,
   onToggle,
   onRequestDelete,
+  onOpenMenu,
 }: SwipeableMilestoneRowProps) {
   const itemRef = useRef<HTMLLIElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -215,10 +278,21 @@ function SwipeableMilestoneRow({
     wasPendingRef.current = pendingDelete;
   }, [pendingDelete]);
 
+  function onContextMenu(event: MouseEvent<HTMLDivElement>) {
+    event.preventDefault();
+    onOpenMenu(event.clientX, event.clientY);
+  }
+
   return (
     <li
       ref={itemRef}
-      className={["event-swipe", late ? "late" : "", item.done ? "done" : "", activating ? "is-activating" : ""]
+      className={[
+        "event-swipe",
+        late ? "late" : "",
+        item.done ? "done" : "",
+        activating ? "is-activating" : "",
+        menuOpen ? "is-menu-open" : "",
+      ]
         .filter(Boolean)
         .join(" ")}
     >
@@ -227,7 +301,7 @@ function SwipeableMilestoneRow({
         <span>삭제</span>
       </div>
       <div ref={trackRef} className="event-track">
-        <div ref={contentRef} className="event-content">
+        <div ref={contentRef} className="event-content" onContextMenu={onContextMenu}>
           <span className="when">{item.done ? "완료" : dday(item.dueDate)}</span>
           <div>
             <h3>{item.title}</h3>
