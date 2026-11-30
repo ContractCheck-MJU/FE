@@ -15,6 +15,7 @@ import { LoginPage } from "./pages/LoginPage.tsx";
 import { MilestonesPage } from "./pages/MilestonesPage.tsx";
 import { MyPage } from "./pages/MyPage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
+import { PrivacyPage } from "./pages/PrivacyPage.tsx";
 import { TermsPage } from "./pages/TermsPage.tsx";
 import { UploadPage } from "./pages/UploadPage.tsx";
 
@@ -55,6 +56,7 @@ export default function App() {
                   <Route path="/" element={<LandingPage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/terms" element={<TermsPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
                   <Route element={<RequireAuth />}>
                     <Route path="/contracts" element={<ContractListPage />} />
                     <Route path="/contracts/new" element={<UploadPage />} />
