@@ -112,9 +112,16 @@ function SiteHeader() {
                 로그인
               </Link>
             )}
-            <Link className="btn btn-primary" to={user ? "/contracts/new" : "/login"}>
-              {user ? "계약서 업로드" : "시작하기"}
-            </Link>
+            {user ? (
+              <Link className="text-btn site-user" to="/me" aria-label={`${user.nickname} 내 정보로 이동`}>
+                <Icon name="user" />
+                <span className="site-user-name">{user.nickname}</span>
+              </Link>
+            ) : (
+              <Link className="btn btn-primary" to="/login">
+                시작하기
+              </Link>
+            )}
             <button
               className="icon-btn menu-btn"
               type="button"
@@ -174,7 +181,9 @@ function AppShell() {
           ))}
         </nav>
         <div className="account">
-          <span>{user?.nickname}</span>
+          <Link className="account-name" to="/me">
+            {user?.nickname}
+          </Link>
           <button
             className="icon-btn"
             type="button"
