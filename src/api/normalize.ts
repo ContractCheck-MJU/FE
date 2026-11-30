@@ -92,6 +92,7 @@ export function normalizeContractDetail(value: unknown): ContractDetail {
     clauseCount: Number(raw.clauseCount ?? 0),
     maskedText: text(raw.maskedText),
     errorMessage: raw.errorMessage == null ? null : text(raw.errorMessage),
+    analysisId: raw.analysisId == null ? null : Number(raw.analysisId),
   };
 }
 

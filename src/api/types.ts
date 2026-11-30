@@ -59,6 +59,8 @@ export type ContractDetail = ContractSummary & {
   clauseCount: number;
   maskedText: string;
   errorMessage: string | null;
+  /** 가장 최근에 접수한 분석(진행 중·실패 포함). 없으면 null */
+  analysisId?: number | null;
 };
 
 export type ContractStatusBody = {

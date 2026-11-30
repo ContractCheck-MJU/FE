@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ApiError } from "../api/index.ts";
 import type { AnalysisStatus, ContractStatus } from "../api/types.ts";
-import { forgetAnalysis, recallAnalysis, rememberAnalysis } from "./store.ts";
+import { recallAnalysis, rememberAnalysis } from "./store.ts";
 
 /** 분석 결과를 다시 묻는 간격(ms) */
 const POLL_MS = 1000;
@@ -15,29 +15,31 @@ export function statusWithAnalysis(contract: ContractStatus, analysis: AnalysisS
   return contract;
 }
 
-/** 한 계약서의 위험 분석: 접수하고, 끝날 때까지 결과를 다시 묻는다. */
-export function useAnalysis(contractId: number) {
+/**
+ * 한 계약서의 위험 분석: 접수하고, 끝날 때까지 결과를 다시 묻는다.
+ * 어느 분석인지는 서버의 계약 정보가 알려 주므로 어느 기기에서나 같은 결과가 보인다.
+ *
+ * @param enabled 분석이 있을 수 없는 계약(처리 중·실패)은 false로 두어 계약 정보를 묻지 않는다.
+ */
+export function useAnalysis(contractId: number, enabled = true) {
   const queryClient = useQueryClient();
-  const [stored, setStored] = useState(() => ({ contractId, record: recallAnalysis(contractId) }));
-  // 주소만 바뀌어 같은 화면이 다른 계약서를 보여 주면 그 계약서의 기록을 다시 읽는다.
-  if (stored.contractId !== contractId) setStored({ contractId, record: recallAnalysis(contractId) });
-  const record = stored.contractId === contractId ? stored.record : null;
+  const contract = useQuery({
+    queryKey: ["contract", contractId],
+    queryFn: () => api.getContract(contractId),
+    enabled: enabled && Number.isFinite(contractId),
+  });
+  // 방금 접수한 분석은 계약 정보를 다시 받기 전에도 바로 보여 준다.
+  const [accepted, setAccepted] = useState<{ contractId: number; analysisId: number } | null>(null);
+  const local = accepted?.contractId === contractId ? accepted.analysisId : 0;
+  // 분석 ID는 접수한 순서로 커진다.
+  const analysisId = Math.max(local, contract.data?.analysisId ?? 0) || null;
+  // 접수 시각은 접수한 브라우저에만 있고, 지난 시간을 보여 주는 데만 쓴다.
+  const record = recallAnalysis(contractId);
 
   const result = useQuery({
-    queryKey: ["analysis", record?.analysisId],
-    queryFn: async () => {
-      try {
-        return await api.getAnalysis(record!.analysisId);
-      } catch (error) {
-        // 계약서나 계정이 지워져 사라진 분석은 기록을 버리고 처음 상태로 돌아간다.
-        if (error instanceof ApiError && error.status === 404) {
-          forgetAnalysis(contractId);
-          setStored({ contractId, record: null });
-        }
-        throw error;
-      }
-    },
-    enabled: record !== null,
+    queryKey: ["analysis", analysisId],
+    queryFn: () => api.getAnalysis(analysisId!),
+    enabled: analysisId !== null,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       if (status === "DONE" || status === "FAILED") return false;
@@ -50,22 +52,22 @@ export function useAnalysis(contractId: number) {
 
   const start = useMutation({
     mutationFn: () => api.startAnalysis(contractId),
-    onSuccess: (accepted) => {
-      const next = { analysisId: accepted.analysisId, startedAt: Date.now() };
-      rememberAnalysis(contractId, next);
-      setStored({ contractId, record: next });
+    onSuccess: ({ analysisId: next }) => {
+      rememberAnalysis(contractId, { analysisId: next, startedAt: Date.now() });
+      setAccepted({ contractId, analysisId: next });
+      void queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
     },
     // 접수하면 이용권이 줄고, 402로 거절되면 남은 횟수가 화면과 다르다.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["credits"] }),
   });
 
-  const status = record ? (result.data?.status ?? "ANALYZING") : null;
+  const status = analysisId ? (result.data?.status ?? "ANALYZING") : null;
 
   return {
-    /** 이 브라우저에서 접수한 분석이 없으면 null */
+    /** 접수한 분석이 없으면 null */
     status,
-    data: record ? result.data : undefined,
-    startedAt: record?.startedAt ?? null,
+    data: analysisId ? result.data : undefined,
+    startedAt: record && record.analysisId === analysisId ? record.startedAt : null,
     start,
     error: start.error ?? result.error,
   };
