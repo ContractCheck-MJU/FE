@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { buildClauseLabels } from "../analysis/clauseLabel.ts";
 import { clauseExplanationKey, loadClauseExplanation } from "../analysis/explanation.ts";
 import { forgetAnalysis } from "../analysis/store.ts";
 import { statusWithAnalysis, useAnalysis } from "../analysis/useAnalysis.ts";
@@ -114,7 +115,8 @@ export function ContractPage() {
   });
 
   const detail = contract.data;
-  const items = clauses.data?.items ?? [];
+  const items = useMemo(() => clauses.data?.items ?? [], [clauses.data?.items]);
+  const clauseLabels = useMemo(() => buildClauseLabels(items), [items]);
 
   const analysis = useAnalysis(contractId);
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => api.credits() });
@@ -141,7 +143,7 @@ export function ContractPage() {
     }
   }, [analysis.status, queryClient]);
 
-  // 주의·위험 조항은 분석이 끝나면 오버레이를 열기 전에도 설명과 수정 제안을 미리 불러 둔다.
+  // 주의·위험 조항은 분석이 끝나면 모바일 바텀 시트를 열기 전에도 설명과 수정 제안을 미리 불러 둔다.
   useEffect(() => {
     if (analysis.status !== "DONE" || !analysis.data) return;
     for (const clause of analysis.data.clauses) {
@@ -227,19 +229,22 @@ export function ContractPage() {
           ) : null}
           {items.length > 0 ? (
             <nav className="card toc" aria-label="조항 목차">
-              {items.map((clause) => (
-                <button
-                  key={clause.clauseId}
-                  className="nav-row"
-                  type="button"
-                  onClick={() => document.getElementById(clauseAnchor(clause.clauseId))?.scrollIntoView({ block: "center" })}
-                >
-                  {clause.title}
-                  {results.has(clause.clauseId) ? (
-                    <span className="count">{riskLabel[results.get(clause.clauseId)!.riskLevel]}</span>
-                  ) : null}
-                </button>
-              ))}
+              {items.map((clause) => {
+                const label = clauseLabels.get(clause.clauseId);
+                return (
+                  <button
+                    key={clause.clauseId}
+                    className="nav-row"
+                    type="button"
+                    onClick={() => document.getElementById(clauseAnchor(clause.clauseId))?.scrollIntoView({ block: "center" })}
+                  >
+                    <span className="toc-label">{label?.title ?? (clause.title || `조항 ${clause.no}`)}</span>
+                    {results.has(clause.clauseId) ? (
+                      <span className="count">{riskLabel[results.get(clause.clauseId)!.riskLevel]}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
             </nav>
           ) : null}
         </aside>
@@ -248,7 +253,8 @@ export function ContractPage() {
           {items.length === 0 ? <p className="muted">아직 나뉜 조항이 없습니다.</p> : null}
           {items.map((clause, index) => {
             const result = results.get(clause.clauseId);
-            const clauseTitle = clause.title || `조항 ${clause.no}`;
+            const label = clauseLabels.get(clause.clauseId);
+            const clauseTitle = label?.title ?? (clause.title || `조항 ${clause.no}`);
             const isOpen = sheetOpen && sheetClauseId === clause.clauseId;
             return (
               <section
@@ -260,6 +266,7 @@ export function ContractPage() {
                   <span className={result?.riskLevel === "HIGH" ? "clause-name hl" : "clause-name"}>
                     {clauseTitle}
                   </span>
+                  {label?.isSpecial ? <span className="pill pill-special">특약</span> : null}
                   {result ? <RiskBadge level={result.riskLevel} /> : null}
                   {result ? (
                     <button
@@ -302,7 +309,8 @@ export function ContractPage() {
           ? items.find((item) => item.clauseId === sheetClauseId) ?? null
           : null;
         const activeResult = activeClause ? results.get(activeClause.clauseId) ?? null : null;
-        const activeTitle = activeClause ? activeClause.title || `조항 ${activeClause.no}` : "";
+        const activeLabel = activeClause ? clauseLabels.get(activeClause.clauseId) : null;
+        const activeTitle = activeLabel?.title ?? (activeClause ? activeClause.title || `조항 ${activeClause.no}` : "");
         const activeBadge = activeResult ? <RiskBadge level={activeResult.riskLevel} /> : null;
         const detailNode =
           activeClause && activeResult ? (
