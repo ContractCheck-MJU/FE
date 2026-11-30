@@ -249,6 +249,7 @@ export function ContractPage() {
           ) : null}
         </aside>
         <article className="sheet document">
+          {detail ? <p className="meta doc-kind">{contractTypeLabel[detail.contractType]} 계약서</p> : null}
           <p className="doc-title">{detail?.title ?? "계약서"}</p>
           {items.length === 0 ? <p className="muted">아직 나뉜 조항이 없습니다.</p> : null}
           {items.map((clause, index) => {
