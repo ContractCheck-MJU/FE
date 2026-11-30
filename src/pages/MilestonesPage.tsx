@@ -27,6 +27,7 @@ export function MilestonesPage() {
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: ["milestones"], queryFn: () => api.milestones(), throwOnError: pageError });
   const [dialog, setDialog] = useState<"generate" | "add" | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [target, setTarget] = useState<Milestone | null>(null);
   const [menu, setMenu] = useState<{ item: Milestone; x: number; y: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
@@ -84,7 +85,11 @@ export function MilestonesPage() {
       <ErrorNote error={list.error ?? toggle.error} />
       {list.isLoading ? <p className="muted">일정을 불러오는 중입니다.</p> : null}
       <div className="schedule">
-        <Calendar marked={new Set(items.map((item) => item.dueDate))} />
+        <Calendar
+          marked={new Set(items.map((item) => item.dueDate))}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+        />
         {list.data && items.length === 0 ? (
           <Empty title="일정이 없습니다" art="calendar">
             계약서에서 만들거나 직접 추가하세요
@@ -154,7 +159,7 @@ export function MilestonesPage() {
         <GenerateForm onDone={() => setDialog(null)} />
       </Dialog>
       <Dialog open={dialog === "add"} title="일정 추가" onClose={() => setDialog(null)}>
-        <AddForm onDone={() => setDialog(null)} />
+        <AddForm initialDate={selectedDate ?? undefined} onDone={() => setDialog(null)} />
       </Dialog>
       <Dialog open={target !== null} title="이 일정을 삭제할까요?" onClose={() => setTarget(null)}>
         <p className="muted">{target?.title}</p>
@@ -335,14 +340,46 @@ function SwipeableMilestoneRow({
   );
 }
 
-function Calendar({ marked }: { marked: Set<string> }) {
+function useTodayIso() {
+  const [today, setToday] = useState(() => toIsoDate(new Date()));
+
+  useEffect(() => {
+    const sync = () => {
+      const next = toIsoDate(new Date());
+      setToday((current) => (current === next ? current : next));
+    };
+
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = window.setTimeout(sync, nextMidnight.getTime() - now.getTime() + 100);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [today]);
+
+  return today;
+}
+
+function Calendar({
+  marked,
+  selectedDate,
+  onSelectDate,
+}: {
+  marked: Set<string>;
+  selectedDate: string | null;
+  onSelectDate: (iso: string | null) => void;
+}) {
   const [month, setMonth] = useState(() => {
-    const today = new Date();
-    return new Date(today.getFullYear(), today.getMonth(), 1);
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const year = month.getFullYear();
   const index = month.getMonth();
-  const [today] = useState(() => toIsoDate(new Date()));
+  const today = useTodayIso();
   const blanks = month.getDay();
   const days = new Date(year, index + 1, 0).getDate();
   const move = (step: number) => setMonth(new Date(year, index + step, 1));
@@ -380,46 +417,50 @@ function Calendar({ marked }: { marked: Set<string> }) {
           </b>
         ))}
         {Array.from({ length: blanks }, (_, position) => (
-          <span key={`blank-${position}`} />
+          <span key={`blank-${position}`} className="calendar-blank" aria-hidden="true" />
         ))}
         {Array.from({ length: days }, (_, position) => {
           const dayNum = position + 1;
           const iso = toIsoDate(new Date(year, index, dayNum));
+          const isToday = iso === today;
+          const isSelected = iso === selectedDate;
           const hasEvent = marked.has(iso);
           const dayHolidays = holidaysByDate.get(iso) ?? [];
           const isPublicHoliday = dayHolidays.some((item) => item.holiday);
           const isObservance = !isPublicHoliday && dayHolidays.length > 0;
           const isSunday = (blanks + position) % 7 === 0;
-          const labelParts = [`${dayNum}일`];
+          const labelParts = [`${year}년 ${index + 1}월 ${dayNum}일`];
+          if (isToday) labelParts.push("오늘");
           if (dayHolidays.length > 0) labelParts.push(dayHolidays.map((item) => item.name).join(", "));
           if (hasEvent) labelParts.push("계약 일정 있음");
 
           return (
-            <span
+            <button
               key={iso}
+              type="button"
               title={dayHolidays.length > 0 ? dayHolidays.map((item) => item.name).join(" · ") : undefined}
+              aria-current={isToday ? "date" : undefined}
+              aria-pressed={isSelected}
+              aria-label={labelParts.join(", ")}
               className={[
-                iso === today ? "today" : "",
+                "calendar-day",
+                isToday ? "today" : "",
+                isSelected ? "is-selected" : "",
                 isPublicHoliday || isSunday ? "calendar-red" : "",
                 isObservance ? "calendar-observance" : "",
               ]
                 .filter(Boolean)
-                .join(" ") || undefined}
+                .join(" ")}
+              onClick={() => onSelectDate(isSelected ? null : iso)}
             >
-              {hasEvent ? (
-                <em className="hl" aria-label={labelParts.join(", ")}>
-                  {dayNum}
-                </em>
-              ) : (
-                <span aria-label={dayHolidays.length > 0 ? labelParts.join(", ") : undefined}>{dayNum}</span>
-              )}
+              {hasEvent ? <em className="hl">{dayNum}</em> : <span>{dayNum}</span>}
               {dayHolidays.length > 0 ? (
                 <i
                   className={isPublicHoliday ? "calendar-dot calendar-dot-holiday" : "calendar-dot"}
                   aria-hidden="true"
                 />
               ) : null}
-            </span>
+            </button>
           );
         })}
       </div>
@@ -546,10 +587,10 @@ function GenerateForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function AddForm({ onDone }: { onDone: () => void }) {
+function AddForm({ initialDate, onDone }: { initialDate?: string; onDone: () => void }) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(initialDate ?? "");
   const [remindDays, setRemindDays] = useState("30,7,1");
   const create = useMutation({
     mutationFn: () =>
